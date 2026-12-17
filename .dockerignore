@@ -1,0 +1,28 @@
+# Dependências e artefatos são gerados dentro da imagem (binários Linux).
+node_modules
+.pnpm-store
+.next
+.next-e2e
+out
+build
+src/generated
+coverage
+test-results
+playwright-report
+*.tsbuildinfo
+next-env.d.ts
+
+# Segredos nunca entram na imagem: o Compose injeta o .env em tempo de execução.
+.env*
+!.env.example
+!.env.test
+
+# Ferramentas locais
+.git
+.vscode
+.idea
+.agents
+.claude
+.windsurf
+skills-lock.json
+*.log

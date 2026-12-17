@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+src/generated/
+prisma/migrations/
+.next/
+.next-e2e/
+playwright-report/
+test-results/
+# Architecture document keeps its original hand-written layout (tables, line breaks).
+docs/ARCHITECTURE.md

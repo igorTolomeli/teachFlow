@@ -1,0 +1,107 @@
+name: teachflow
+
+# Ambiente de desenvolvimento. Credenciais e segredos vêm do `.env` (veja .env.example).
+# Uso diário e comandos: README.md; detalhes e decisões: docs/DEVELOPMENT.md.
+
+services:
+  # Next.js em modo desenvolvimento. Hot reload via `docker compose up --watch`
+  # (sincroniza os arquivos para dentro do container; bind mounts do Windows não
+  # propagam eventos de arquivo de forma confiável).
+  app:
+    build:
+      context: .
+      target: dev
+    image: teachflow-app:dev
+    init: true
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      NODE_ENV: development
+      # Rede interna do Compose: o app fala com o serviço `db`, não com a porta do host.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-teachflow}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}@db:5432/${POSTGRES_DB:-teachflow_dev}?schema=public
+    ports:
+      - "127.0.0.1:3200:3200"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3200/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+      start_interval: 5s
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /app/src
+          ignore:
+            - generated/
+        - action: sync
+          path: ./prisma/migrations
+          target: /app/prisma/migrations
+        - action: sync+restart
+          path: ./next.config.ts
+          target: /app/next.config.ts
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./pnpm-lock.yaml
+        - action: rebuild
+          path: ./prisma/schema.prisma
+
+  # PostgreSQL de desenvolvimento. A porta é publicada só em 127.0.0.1 (nunca na
+  # rede local nem no túnel) para ferramentas do host: `pnpm dev`, migrations, Studio.
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-teachflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-teachflow_dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5440}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Banco dos testes automatizados (perfil `test`: `pnpm db:test:up`). Dados em
+  # memória (tmpfs), descartados ao parar; nunca compartilha volume com `db`.
+  # Credenciais fixas e públicas, iguais às do .env.test.
+  db-test:
+    image: postgres:18-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_USER: teachflow_test
+      POSTGRES_PASSWORD: teachflow_test
+      POSTGRES_DB: teachflow_test
+    ports:
+      - "127.0.0.1:5441:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U teachflow_test -d teachflow_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # worker: reservado para a Fase 4 (fila persistida no PostgreSQL). Será outro
+  # processo do mesmo código-fonte, sem porta publicada. Não criar antes de existir
+  # processamento assíncrono real (docs/ARCHITECTURE.md, seção 4.8).
+
+volumes:
+  postgres-data:
+    # Nome explícito = volume já existente; independe do nome do projeto/serviço.
+    name: teachflow_postgres-data

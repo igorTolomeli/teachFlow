@@ -1,0 +1,221 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * TeachFlow design tokens — "Modern Sports Performance".
+ * Brand palette (raw values) first; components must use the semantic tokens below.
+ */
+:root {
+  /* Brand palette */
+  --tf-navy-950: #0d1724;
+  --tf-navy-900: #142235; /* azul profundo */
+  --tf-navy-800: #1c2c42;
+  --tf-navy-700: #263447; /* grafite azulado */
+  --tf-navy-600: #3a4a60;
+  --tf-slate-500: #5b6779;
+  --tf-slate-400: #8a94a3;
+  --tf-slate-300: #c9cec4;
+  --tf-slate-200: #e1e4dc;
+  --tf-slate-100: #eceee7;
+  --tf-offwhite: #f5f6f1; /* off-white */
+  --tf-lime-100: #effbd4;
+  --tf-lime-300: #d9f89b;
+  --tf-lime-400: #c7f36b; /* verde-lima */
+  --tf-lime-500: #b5e352;
+  --tf-lime-700: #4a6b0f;
+  --tf-blue-100: #e6edff;
+  --tf-blue-500: #477bff; /* azul elétrico */
+  --tf-blue-600: #2f62e6;
+  --tf-red-100: #fde9e7;
+  --tf-red-600: #c63a2f;
+  --tf-amber-100: #fff2d9;
+  --tf-amber-700: #94590a;
+  --tf-green-100: #e2f5e9;
+  --tf-green-700: #1d7a46;
+
+  /* Surfaces & text */
+  --background: var(--tf-offwhite);
+  --foreground: var(--tf-navy-900);
+  --card: #ffffff;
+  --card-foreground: var(--tf-navy-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--tf-navy-900);
+  --muted: var(--tf-slate-100);
+  --muted-foreground: var(--tf-slate-500);
+  --border: var(--tf-slate-200);
+  --input: var(--tf-slate-300);
+  --ring: var(--tf-blue-500);
+
+  /* Actions */
+  --primary: var(--tf-lime-400);
+  --primary-hover: var(--tf-lime-500);
+  --primary-foreground: var(--tf-navy-900);
+  --secondary: var(--tf-navy-900);
+  --secondary-hover: var(--tf-navy-700);
+  --secondary-foreground: var(--tf-offwhite);
+  --accent: var(--tf-slate-100);
+  --accent-foreground: var(--tf-navy-900);
+  --destructive: var(--tf-red-600);
+
+  /* Feedback (soft background + readable foreground pairs) */
+  --info: var(--tf-blue-600);
+  --info-soft: var(--tf-blue-100);
+  --success: var(--tf-green-700);
+  --success-soft: var(--tf-green-100);
+  --warning: var(--tf-amber-700);
+  --warning-soft: var(--tf-amber-100);
+  --danger: var(--tf-red-600);
+  --danger-soft: var(--tf-red-100);
+  --highlight: var(--tf-lime-700);
+  --highlight-soft: var(--tf-lime-100);
+
+  /* Attendance states (architecture §3.5) — used from Phase 3 onwards */
+  --attendance-confirmed: var(--tf-lime-400);
+  --attendance-waitlisted: var(--tf-blue-500);
+  --attendance-declined: var(--tf-red-600);
+  --attendance-pending: var(--tf-slate-400);
+
+  /* Navigation (dark brand surface) */
+  --sidebar: var(--tf-navy-900);
+  --sidebar-foreground: #b8c2cf;
+  --sidebar-primary: var(--tf-lime-400);
+  --sidebar-primary-foreground: var(--tf-navy-900);
+  --sidebar-accent: var(--tf-navy-800);
+  --sidebar-accent-foreground: var(--tf-offwhite);
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: var(--tf-blue-500);
+
+  --radius: 0.625rem;
+  --bottom-nav-height: 4.25rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-highlight: var(--highlight);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-attendance-confirmed: var(--attendance-confirmed);
+  --color-attendance-waitlisted: var(--attendance-waitlisted);
+  --color-attendance-declined: var(--attendance-declined);
+  --color-attendance-pending: var(--attendance-pending);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-brand-navy: var(--tf-navy-900);
+  --color-brand-graphite: var(--tf-navy-700);
+  --color-brand-lime: var(--tf-lime-400);
+  --color-brand-blue: var(--tf-blue-500);
+  --color-brand-offwhite: var(--tf-offwhite);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Typographic scale */
+@utility text-display {
+  font-size: 2rem;
+  line-height: 2.25rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+@utility text-title {
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+@utility text-subtitle {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+@utility text-body {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+
+@utility text-caption {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+}
+
+@utility text-overline {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@utility text-metric {
+  font-size: 2rem;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-body text-foreground antialiased;
+  }
+  ::selection {
+    background-color: var(--tf-lime-300);
+    color: var(--tf-navy-900);
+  }
+}
