@@ -53,6 +53,23 @@ export function findStudentsByIds(organizationId: string, ids: string[], db: Db 
   });
 }
 
+export function listStudentsForImport(organizationId: string) {
+  return prisma.student.findMany({
+    where: { organizationId },
+    select: { id: true, name: true, phone: true, status: true },
+    orderBy: { name: "asc" },
+    take: 2000,
+  });
+}
+
+export function findStudentsByPhones(organizationId: string, phones: string[], db: Db = prisma) {
+  if (phones.length === 0) return Promise.resolve([]);
+  return db.student.findMany({
+    where: { organizationId, phone: { in: phones } },
+    select: studentSelect,
+  });
+}
+
 export function findStudentByPhone(organizationId: string, phone: string, db: Db = prisma) {
   return db.student.findUnique({
     where: { organizationId_phone: { organizationId, phone } },

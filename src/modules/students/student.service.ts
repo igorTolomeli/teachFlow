@@ -13,6 +13,8 @@ import {
   countStudents,
   findStudent,
   findStudentByPhone as findStudentRowByPhone,
+  findStudentsByPhones,
+  listStudentsForImport,
   findStudents,
   findStudentsByIds,
   insertStudent,
@@ -33,8 +35,13 @@ function orgId(context: OrganizationContext) {
   return context.organization.id;
 }
 
-async function phoneTaken(context: OrganizationContext, phone: string, exceptId?: string) {
-  const owner = await findStudentRowByPhone(orgId(context), phone);
+async function phoneTaken(
+  context: OrganizationContext,
+  phone: string,
+  exceptId?: string,
+  db: Db = prisma,
+) {
+  const owner = await findStudentRowByPhone(orgId(context), phone, db);
   if (!owner || owner.id === exceptId) return;
   const message =
     owner.status === "ACTIVE"
@@ -59,8 +66,12 @@ export function countStudentsByStatus(context: OrganizationContext, status?: Act
   return countStudents(orgId(context), status);
 }
 
-export async function getStudent(context: OrganizationContext, id: string): Promise<Student> {
-  const row = isUuid(id) ? await findStudent(orgId(context), id) : null;
+export async function getStudent(
+  context: OrganizationContext,
+  id: string,
+  db: Db = prisma,
+): Promise<Student> {
+  const row = isUuid(id) ? await findStudent(orgId(context), id, db) : null;
   if (!row) throw new NotFoundError("Aluno não encontrado.");
   return toStudent(row);
 }
@@ -69,6 +80,16 @@ export async function getStudent(context: OrganizationContext, id: string): Prom
  * Identifies a student by phone inside the organization (any format typed by
  * a person or received from a provider). Returns null when there is no match.
  */
+export async function listStudentsForMatching(context: OrganizationContext) {
+  return listStudentsForImport(orgId(context));
+}
+
+export async function findStudentsMatchingPhones(context: OrganizationContext, phones: string[]) {
+  const unique = [...new Set(phones)].slice(0, 400);
+  const rows = await findStudentsByPhones(orgId(context), unique);
+  return rows.map(toStudent);
+}
+
 export async function findStudentByPhone(
   context: OrganizationContext,
   phone: string,
@@ -79,18 +100,21 @@ export async function findStudentByPhone(
   return row ? toStudent(row) : null;
 }
 
-export async function createStudent(context: OrganizationContext, input: unknown) {
+export async function createStudent(context: OrganizationContext, input: unknown, db: Db = prisma) {
   const data = parseInput(studentInputSchema, input, "Revise os dados do aluno.");
-  await phoneTaken(context, data.phone);
+  await phoneTaken(context, data.phone, undefined, db);
   try {
-    const row = await insertStudent({
-      organizationId: orgId(context),
-      ...data,
-      birthDate: data.birthDate ? toDateOnly(data.birthDate) : null,
-    });
+    const row = await insertStudent(
+      {
+        organizationId: orgId(context),
+        ...data,
+        birthDate: data.birthDate ? toDateOnly(data.birthDate) : null,
+      },
+      db,
+    );
     return toStudent(row);
   } catch (error) {
-    if (isUniqueViolation(error)) await phoneTaken(context, data.phone);
+    if (isUniqueViolation(error)) await phoneTaken(context, data.phone, undefined, db);
     throw error;
   }
 }

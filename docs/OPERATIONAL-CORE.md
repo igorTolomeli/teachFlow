@@ -162,7 +162,8 @@ usam `listUpcomingLessons`.
 Server actions ficam em `actions.ts` de cada rota e usam `runAction`
 (`src/app/(dashboard)/_lib/run-action.ts`), que resolve a organização pela sessão, chama o service
 e traduz erros de domínio em mensagens do formulário. Itens fora da fase continuam "Em breve"
-(Financeiro, lista de espera, WhatsApp).
+(lista de espera, WhatsApp). As telas e o núcleo de cobranças estão em
+[`FINANCIAL-CORE.md`](FINANCIAL-CORE.md). A página do aluno inclui a seção financeira.
 
 ## Services para consumidores futuros (IA / WhatsApp)
 

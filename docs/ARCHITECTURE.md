@@ -1,12 +1,16 @@
 # TeachFlow — Documento de Arquitetura e Escopo Técnico
 
-**Versão:** 1.1  
-**Data:** 17/12/2026  
-**Status:** Fases 0 e 1 concluídas. Referência para as próximas fases.
+**Versão:** 1.5  
+**Data:** 18/12/2026  
+**Status:** Fases 0, 1 e 2B concluídas. Fases 2C.1 a 2C.4 (financeiro, telas, indicadores e importação) em revisão.
 
 **Histórico**
 - 1.0 — Documento base do MVP.
 - 1.1 — Posicionamento multimodalidade; regras arquiteturais obrigatórias (camadas, multi-tenancy, integridade, assíncrono); domínios futuros; identidade visual congelada; ambiente Docker.
+- 1.2 — Núcleo financeiro (Fase 2C.1): cobranças, pagamentos manuais, saldo derivado e estorno.
+- 1.3 — Interface do módulo financeiro (Fase 2C.2): listagem, criação, pagamentos, cancelamento, estorno e seção no aluno.
+- 1.4 — Indicadores financeiros (Fase 2C.3): recebimentos, saldos, gráficos e resumo no painel.
+- 1.5 — Importação inteligente de planilhas (Fase 2C.4): leitura, mapeamento, prévia e gravação idempotente.
 
 ---
 
@@ -290,6 +294,10 @@ Requisitos:
 
 ### 3.9 Financeiro
 
+> A modelagem, a persistência, as regras, as telas e os indicadores do professor estão
+> implementados (Fases 2C.1 a 2C.3). Geração de mensalidades e gateway ficam para as próximas
+> etapas. Referência técnica: [`FINANCIAL-CORE.md`](FINANCIAL-CORE.md).
+
 O financeiro inicial será simples e manual.
 
 Funcionalidades:
@@ -410,7 +418,8 @@ teachflow/
 │   │   ├── catalog/         # modalidades, serviços e locais
 │   │   ├── students/        # alunos e telefone E.164
 │   │   ├── lessons/         # aulas, participantes, conflitos, disponibilidade, presença
-│   │   └── classes/         # turmas, horários, matrículas, geração de aulas
+│   │   ├── classes/         # turmas, horários, matrículas, geração de aulas
+│   │   └── financial/       # cobranças, pagamentos, saldo e situação financeira
 │   ├── generated/prisma/    # Prisma Client gerado (não versionado)
 │   └── proxy.ts
 ├── prisma/                  # schema, migrations, seed
@@ -421,7 +430,7 @@ teachflow/
 └── .env.example
 ```
 
-Modalidades, serviços e locais ficaram juntos em `catalog`; matrículas em `classes`; presença em `lessons`. Módulos previstos (criados apenas quando forem implementados): `waitlist`, `financial`, `notifications`, `whatsapp`, `automation`. O worker, quando existir, terá seu ponto de entrada próprio (ex.: `src/worker/`) e importará os mesmos módulos.
+Modalidades, serviços e locais ficaram juntos em `catalog`; matrículas em `classes`; presença em `lessons`. Módulos previstos (criados apenas quando forem implementados): `waitlist`, `notifications`, `whatsapp`, `automation`. O worker, quando existir, terá seu ponto de entrada próprio (ex.: `src/worker/`) e importará os mesmos módulos.
 
 ### 4.4 Multi-tenancy
 
@@ -463,7 +472,8 @@ O modelo abaixo orienta as próximas fases. Não é um schema final: cada entida
 | Notification | Mensagens enviadas ao aluno/professor e seu status | Prevista |
 | WebhookEvent | Evento recebido e payload original | Prevista |
 | BackgroundJob | Tarefas persistentes e tentativas | Prevista |
-| Charge / Payment | Cobrança (mensalidade, pacote, avulsa) e pagamento manual | Prevista |
+| Charge / Payment | Cobrança (mensalidade, pacote, avulsa) e pagamento manual | Implementada (Fases 2C.1 e 2C.2; saldo e status derivados) |
+| ImportBatch / ImportKey | Lote de importação e chave de idempotência por organização | Implementada (Fase 2C.4) |
 
 Diretrizes de modelagem:
 - **Aulas individuais e coletivas usam o mesmo modelo.** Uma aula individual é uma `Lesson` com capacidade 1; uma `Lesson` pode existir sem `Class` (aula avulsa ou agendamento individual).
@@ -709,6 +719,14 @@ Antes de iniciar: decidir em quais fases entram modalidades, serviços e locais 
 - Histórico de enquetes.
 
 ### Fase 5 — Financeiro
+
+**Fases 2C.1 a 2C.4 — implementadas, aguardando revisão:** cobranças, pagamentos manuais
+parciais ou integrais, saldo derivado, situação, cancelamento, estorno, telas, indicadores,
+resumo no painel e importação de planilhas. Sem gateway ou geração automática.
+
+A importação fica em `/cadastros/importar`. O professor envia `.xlsx` ou `.csv`, confere o
+mapeamento e a prévia e só então confirma. Cobranças e pagamentos exigem confirmação específica;
+pagamento só entra se a planilha disser que foi recebido. Arquivos não ficam armazenados.
 
 - Cobranças (mensalidade; pacotes e avulsas conforme decisão da fase).
 - Pagamentos manuais.

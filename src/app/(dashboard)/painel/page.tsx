@@ -16,9 +16,11 @@ import { Button } from "@/components/ui/button";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { formatLongDate, formatShortDate, formatTime, greetingFor } from "@/lib/dates";
 import { addDays, addMonths, localDaysRange, startOfMonth, toLocalDate } from "@/lib/local-time";
+import { formatCents } from "@/lib/money";
 import { lessonPath, routes } from "@/lib/routes";
 import { listLocations, listServices } from "@/modules/catalog/catalog.service";
 import { countClassesByStatus } from "@/modules/classes/class.service";
+import { getFinancialOverview } from "@/modules/financial/financial.service";
 import { countLessons, listLessons, listUpcomingLessons } from "@/modules/lessons/lesson.service";
 import { timeZoneLabel } from "@/modules/organizations/organization.labels";
 import { countStudentsByStatus } from "@/modules/students/student.service";
@@ -48,6 +50,7 @@ export default async function DashboardPage() {
     completedThisMonth,
     services,
     locations,
+    finance,
   ] = await Promise.all([
     listUpcomingLessons(context, { limit: 1, days: 60 }),
     listLessons(context, { from: today, to: today }),
@@ -56,6 +59,7 @@ export default async function DashboardPage() {
     countLessons(context, { ...month, status: "COMPLETED" }),
     listServices(context, { status: "ACTIVE" }),
     listLocations(context, { status: "ACTIVE" }),
+    getFinancialOverview(context, { preset: "mes" }),
   ]);
   const nextLesson = upcoming[0];
   const lessonIndicators = [
@@ -179,13 +183,29 @@ export default async function DashboardPage() {
             </p>
             <WalletIcon className="size-5 text-muted-foreground" aria-hidden="true" />
           </div>
-          <p className="mt-4 text-metric text-foreground/25">—</p>
-          <p className="mt-3 text-caption text-muted-foreground">
-            Pendentes, pagas e atrasadas do mês aparecem aqui quando o financeiro for ativado.
-          </p>
-          <Badge variant="outline" className="mt-auto self-start max-lg:mt-4">
-            Em breve
-          </Badge>
+          <p className="mt-4 text-metric tabular-nums">{formatCents(finance.receivedCents)}</p>
+          <p className="mt-1 text-caption text-muted-foreground">Recebido neste mês</p>
+          <dl className="mt-4 grid grid-cols-2 gap-2">
+            {[
+              ["Em aberto", formatCents(finance.openCents)],
+              ["Vencido", formatCents(finance.overdueCents)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-lg bg-muted px-3 py-3">
+                <dt className="truncate text-[0.6875rem] font-bold text-muted-foreground">
+                  {label}
+                </dt>
+                <dd className="mt-1 text-sm font-extrabold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-4 self-start lg:h-12 lg:w-full lg:self-center lg:px-6 lg:text-base"
+            asChild
+          >
+            <Link href={routes.finance}>Ver financeiro</Link>
+          </Button>
         </section>
       </div>
 

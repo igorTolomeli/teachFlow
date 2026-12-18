@@ -9,6 +9,7 @@ Guia operacional do TeachFlow. Fontes de cada assunto:
   decisões de implementação.
 - **Núcleo operacional** (alunos, cadastros, turmas, aulas, agenda, presença, recorrência,
   conflitos e services para IA): [`OPERATIONAL-CORE.md`](OPERATIONAL-CORE.md).
+- **Núcleo financeiro** (cobranças, pagamentos, saldo, situação, telas e indicadores): [`FINANCIAL-CORE.md`](FINANCIAL-CORE.md).
 
 ## Ambiente de desenvolvimento
 
@@ -97,6 +98,7 @@ Zod (`src/lib/env.ts`) e as mensagens de erro nunca exibem valores.
 | `DEV_TUNNEL_HOSTS`                                    | Hostnames de túnel de desenvolvimento (ex.: `*.trycloudflare.com`)         |
 | `SEED_DEMO_EMAIL` / `SEED_DEMO_PASSWORD`              | Conta criada por `pnpm db:seed`                                            |
 | `LESSON_GENERATION_HORIZON_DAYS`                      | Dias à frente em que as aulas das turmas são geradas (padrão 60; 7 a 366)  |
+| `OPENAI_API_KEY` / `OPENAI_IMPORT_MODEL`              | Opcionais. Sem a chave, a importação usa só regras e mapeamento manual     |
 
 As credenciais do PostgreSQL de desenvolvimento são locais (o banco só escuta em `127.0.0.1`). Se
 a senha tiver caracteres especiais, codifique-a no `DATABASE_URL`. Trocar `POSTGRES_PASSWORD`
@@ -256,6 +258,37 @@ Detalhes em [`OPERATIONAL-CORE.md`](OPERATIONAL-CORE.md). Decisões que afetam o
 - Aviso `DeprecationWarning: Calling client.query() when the client is already executing a query`
   em transações vem do `@prisma/adapter-pg` 7.10 com `pg` 8.23, não do código do projeto.
 
+### Importação de planilhas (Fase 2C.4)
+
+- Tela em `/cadastros/importar`, a partir de Cadastros. O arquivo é lido no servidor (ExcelJS
+  4.4.0 para `.xlsx`; CSV próprio). `.xls` é recusado. Limites: 1 MB, 12 abas, 30 colunas e 300
+  linhas. Fórmulas e macros não são executadas.
+- O mapeamento usa nomes de aba e apelidos de coluna. A OpenAI só entra se `OPENAI_API_KEY`
+  existir; o modelo vem de `OPENAI_IMPORT_MODEL` (padrão `gpt-6-luna`). A chamada usa a Responses
+  API com saída estruturada e envia só cabeçalhos e amostras mascaradas. Sem a chave, ou se a API
+  falhar, a importação segue com regras e ajuste manual.
+- A prévia não grava. A confirmação revalida tudo e grava numa transação, reutilizando os services
+  de alunos, cadastros, turmas e financeiro. `ImportKey` impede duplicar a mesma linha numa nova
+  importação. O arquivo não é persistido.
+- Pagamento importado exige confirmação explícita na planilha e o aceite do professor. Valor
+  contratado não vira recebimento.
+
+### Núcleo financeiro (Fases 2C.1 a 2C.3)
+
+Detalhes em [`FINANCIAL-CORE.md`](FINANCIAL-CORE.md). Decisões:
+
+- **Saldo e status não são colunas.** `resolveChargeState` deriva pendente, parcial, paga,
+  vencida ou cancelada a partir do total, dos pagamentos confirmados e do vencimento no fuso da
+  organização. Evita saldo dessincronizado.
+- **Pagamentos confirmados não são apagados.** O estorno marca `VOIDED` com data, motivo e a
+  membership autenticada; o valor deixa de contar no saldo. A FK do responsável é `RESTRICT`.
+- **Sem overpay.** Pagamento acima do saldo restante é recusado. Não há justificativa de negócio
+  para crédito nesta fase.
+- **Lock da cobrança** (`SELECT … FOR UPDATE`) em pagamento, estorno e cancelamento.
+- Telas em `/financeiro`, `/financeiro/nova` e `/financeiro/[id]`; o item Financeiro da
+  navegação está ativo no desktop e acessível no celular pela Conta. O card do painel mostra
+  o recebido do mês, o saldo em aberto e o vencido.
+
 ### Imagem de produção (avaliada, não implementada)
 
 A imagem `dev` não serve para produção (dependências de desenvolvimento, `next dev`). Proposta
@@ -286,8 +319,8 @@ A identidade visual está aprovada e congelada (`ARCHITECTURE.md`, seção 5). R
 - Componentes de produto reutilizáveis em `src/components/shared`: `EmptyState`, campos de
   formulário (`TextField`, `TextAreaField`, `SelectField`), `ActionDialog` (diálogo com server
   action, toast e erros por campo) e badges de status. Primitivas novas: `Textarea` e `Checkbox`.
-- Navegação: sidebar com Início, Aulas, Turmas, Alunos, Cadastros, Financeiro ("Em breve") e
-  barra inferior móvel com Início, Aulas, Turmas, Alunos e Conta (Cadastros fica acessível pela
+- Navegação: sidebar com Início, Aulas, Turmas, Alunos, Cadastros e Financeiro, e barra inferior
+  móvel com Início, Aulas, Turmas, Alunos e Conta (Cadastros e Financeiro ficam acessíveis pela
   Conta).
 
 ## Segurança e logs

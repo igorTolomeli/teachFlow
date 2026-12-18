@@ -198,6 +198,8 @@ test("telas operacionais sem rolagem horizontal", async ({ page }, testInfo) => 
     "/aulas?view=mes",
     "/aulas/nova",
     "/cadastros",
+    "/financeiro",
+    "/financeiro/nova",
   ]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(200);

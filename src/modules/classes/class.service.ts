@@ -3,7 +3,7 @@ import "server-only";
 import type { ClassStatus, Prisma } from "@/generated/prisma/client";
 import { formatDateTime } from "@/lib/dates";
 import { lockResources } from "@/lib/database/locks";
-import { prisma } from "@/lib/database/prisma";
+import { prisma, type Db } from "@/lib/database/prisma";
 import { getServerEnv } from "@/lib/env";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import {
@@ -186,8 +186,12 @@ export function countClassesByStatus(context: OrganizationContext, status?: Clas
   return countClasses(orgId(context), status);
 }
 
-export async function getClass(context: OrganizationContext, id: string): Promise<ClassSummary> {
-  const row = isUuid(id) ? await findClass(orgId(context), id) : null;
+export async function getClass(
+  context: OrganizationContext,
+  id: string,
+  db: Db = prisma,
+): Promise<ClassSummary> {
+  const row = isUuid(id) ? await findClass(orgId(context), id, db) : null;
   if (!row) throw new NotFoundError("Turma não encontrada.");
   return toSummary(row);
 }
@@ -198,6 +202,17 @@ export async function listClassEnrollments(
 ): Promise<Enrollment[]> {
   if (!isUuid(classId)) return [];
   return (await findEnrollments(prisma, orgId(context), { classId })).map(toEnrollment);
+}
+
+export async function listActiveEnrollmentKeys(context: OrganizationContext) {
+  const rows = await findEnrollments(prisma, orgId(context), { status: "ACTIVE" });
+  return rows.map((row) => ({
+    id: row.id,
+    classId: row.classId,
+    studentId: row.studentId,
+    className: row.class.name,
+    studentPhone: row.student.phone,
+  }));
 }
 
 export async function listStudentEnrollments(
@@ -368,11 +383,15 @@ async function validateClassInput(
   return { data, service };
 }
 
-export async function createClass(context: OrganizationContext, input: unknown) {
-  return prisma.$transaction(async (tx) => {
-    const { data, service } = await validateClassInput(tx, context, input);
+export async function createClass(
+  context: OrganizationContext,
+  input: unknown,
+  tx?: Prisma.TransactionClient,
+) {
+  const run = async (db: Prisma.TransactionClient) => {
+    const { data, service } = await validateClassInput(db, context, input);
     const { id } = await insertClass(
-      tx,
+      db,
       {
         organizationId: orgId(context),
         name: data.name,
@@ -388,10 +407,12 @@ export async function createClass(context: OrganizationContext, input: unknown) 
       },
       data.schedules.map((slot) => ({ weekday: slot.weekday, startMinute: slot.startTime })),
     );
-    const row = await requireLockedClass(tx, context, id);
-    const generation = await generateOccurrences(tx, context, row);
+    const row = await requireLockedClass(db, context, id);
+    const generation = await generateOccurrences(db, context, row);
     return { classId: id, generation };
-  }, TRANSACTION_OPTIONS);
+  };
+  if (tx) return run(tx);
+  return prisma.$transaction(run, TRANSACTION_OPTIONS);
 }
 
 /**
@@ -503,35 +524,38 @@ export async function enrollStudent(
   context: OrganizationContext,
   classId: string,
   studentId: string,
+  tx?: Prisma.TransactionClient,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const row = await requireLockedClass(tx, context, classId);
+  const run = async (db: Prisma.TransactionClient) => {
+    const row = await requireLockedClass(db, context, classId);
     if (row.status !== "ACTIVE") {
       throw new ConflictError("CLASS_NOT_ACTIVE", "Só é possível matricular em turmas ativas.");
     }
-    const [student] = await requireStudents(context, [studentId], { db: tx, activeOnly: true });
-    if (await findActiveEnrollment(tx, classId, student.id)) {
+    const [student] = await requireStudents(context, [studentId], { db, activeOnly: true });
+    if (await findActiveEnrollment(db, classId, student.id)) {
       throw new ConflictError(
         "ALREADY_ENROLLED",
         `${student.name} já está matriculado nesta turma.`,
       );
     }
-    if ((await countActiveEnrollments(tx, classId)) >= row.capacity) {
+    if ((await countActiveEnrollments(db, classId)) >= row.capacity) {
       throw new ConflictError("CLASS_FULL", "Turma lotada: não há vagas disponíveis.");
     }
-    const { id: enrollmentId } = await insertEnrollment(tx, {
+    const { id: enrollmentId } = await insertEnrollment(db, {
       organizationId: orgId(context),
       classId,
       studentId: student.id,
       startDate: toDateOnly(today(context)),
     });
-    const booking = await bookEnrollmentIntoFutureLessons(tx, context, {
+    const booking = await bookEnrollmentIntoFutureLessons(db, context, {
       classId,
       enrollmentId,
       student,
     });
     return { enrollmentId, ...booking };
-  }, TRANSACTION_OPTIONS);
+  };
+  if (tx) return run(tx);
+  return prisma.$transaction(run, TRANSACTION_OPTIONS);
 }
 
 /** Ends an enrollment (history kept) and frees the student's future spots in the class. */

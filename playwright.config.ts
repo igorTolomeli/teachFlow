@@ -40,6 +40,8 @@ export default defineConfig({
       // The rate limiter is covered by integration tests; here every request shares one client.
       AUTH_RATE_LIMIT_ENABLED: "false",
       BETTER_AUTH_URL: baseURL,
+      // E2E cobre o fallback determinístico; a OpenAI é testada com resposta simulada.
+      OPENAI_API_KEY: "",
     },
   },
 });

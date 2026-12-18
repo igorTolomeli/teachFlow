@@ -105,6 +105,19 @@ export async function listTeachers(context: OrganizationContext): Promise<Teache
   }));
 }
 
+/**
+ * Confirms the context membership still belongs to the organization.
+ * Used when a mutation must persist the authenticated actor.
+ */
+export async function requireMembership(
+  context: OrganizationContext,
+  db: Db = prisma,
+): Promise<Teacher> {
+  const member = await findMemberById(context.organization.id, context.membershipId, db);
+  if (!member) throw new NotFoundError("Organização não encontrada.");
+  return { membershipId: member.id, name: member.user.name, role: member.role };
+}
+
 /** A teacher of the caller's organization; other organizations' ids are not found. */
 export async function requireTeacher(
   context: OrganizationContext,

@@ -68,10 +68,9 @@ export default async function ClassPage(props: PageProps<"/turmas/[id]">) {
         <PageHeader eyebrow="Turma" title={item.name} description={item.scheduleLabel} />
         {item.status !== "ENDED" && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild>
-              <Link href={editClassPath(item.id)}>
+            <Button variant="outline" size="icon" asChild>
+              <Link href={editClassPath(item.id)} aria-label="Editar">
                 <PencilIcon />
-                Editar
               </Link>
             </Button>
             {item.status === "ACTIVE" ? (

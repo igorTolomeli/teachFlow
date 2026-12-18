@@ -9,12 +9,13 @@ turmas e aulas individuais, presença, lista de espera e cobranças.
 | Produto, roadmap e **regras arquiteturais obrigatórias** | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)         |
 | Docker, variáveis, túnel, banco, testes e decisões       | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)           |
 | Alunos, turmas, aulas, agenda, presença e services de IA | [`docs/OPERATIONAL-CORE.md`](docs/OPERATIONAL-CORE.md) |
+| Cobranças, pagamentos, saldo e situação financeira       | [`docs/FINANCIAL-CORE.md`](docs/FINANCIAL-CORE.md)     |
 | Regras para agentes de IA                                | [`AGENTS.md`](AGENTS.md)                               |
 
-**Estado atual: Fase 2B (núcleo operacional), aguardando revisão** — além da fundação, autenticação
-e multi-tenancy (Fases 0 e 1): alunos, modalidades, serviços, locais, turmas e matrículas, aulas
-individuais e coletivas (avulsas e recorrentes), agenda, conflitos, presença e painel com dados
-reais. WhatsApp, lista de espera, financeiro e IA ainda não existem.
+**Estado atual: Fase 2C.4 (importação de planilhas), aguardando revisão** — além da fundação,
+autenticação, multi-tenancy e núcleo operacional (Fases 0, 1 e 2B): cobranças e pagamentos manuais
+com saldo derivado, telas, indicadores, gráficos, resumo no painel e importação de Excel/CSV.
+WhatsApp, lista de espera e IA ainda não existem.
 
 ## Requisitos
 
@@ -35,6 +36,19 @@ pnpm dev:docker         # app no Docker com hot reload → http://localhost:3200
 
 Alternativa sem o app no Docker: `pnpm dev` (Node no host, mesmo banco e mesma porta). Sem o seed,
 crie uma conta em `/cadastro`; o onboarding cria a sua organização.
+
+### Importação inteligente (opcional)
+
+A leitura de `.xlsx` e `.csv` funciona sem IA. Para sugerir mapeamentos de cabeçalhos desconhecidos,
+coloque no `.env` (nunca versione a chave):
+
+```bash
+OPENAI_API_KEY=sua-chave
+OPENAI_IMPORT_MODEL=gpt-6-luna
+```
+
+Sem `OPENAI_API_KEY`, ou se a API falhar, a importação segue com regras e mapeamento manual. A
+chave fica só no servidor. `.env.local` também não é versionado.
 
 Logs: `docker compose logs -f app`. Parar: `Ctrl+C` no `pnpm dev:docker` e `pnpm db:stop`. Os
 dados de desenvolvimento ficam no volume `teachflow_postgres-data` e sobrevivem a paradas e
@@ -105,7 +119,7 @@ Todas as versões são estáveis (nenhum canary, beta ou RC).
 | ESLint                          | 10.17.0     | `eslint-config-next` 16.5.2. Os plugins `react`, `import` e `jsx-a11y` ainda declaram peer ESLint ≤ 9 e geram avisos de peer na instalação; lint funciona normalmente.                     |
 | Prettier                        | 3.10.3      | Com `prettier-plugin-tailwindcss` 0.8.1.                                                                                                                                                   |
 | pnpm                            | 12.29.0     | Fixado em `packageManager`.                                                                                                                                                                |
-| Outras                          | —           | `lucide-react` 1.93.0 (ícones), `sonner` 2.0.8 (toasts), `class-variance-authority` 0.7.1, `tw-animate-css` 1.5.0, `dotenv` 18.0.10, `tsx` 4.23.16 (seed).                                 |
+| Outras                          | —           | `lucide-react` 1.93.0 (ícones), `sonner` 2.0.8 (toasts), `class-variance-authority` 0.7.1, `tw-animate-css` 1.5.0, `dotenv` 18.0.10, `tsx` 4.23.16 (seed), ExcelJS 4.4.0, openai 7.77.0.   |
 
 ## Estrutura
 
@@ -133,6 +147,7 @@ src/
     students/           alunos
     lessons/            aulas, conflitos, disponibilidade e presença
     classes/            turmas, matrículas e geração de aulas
+    financial/          cobranças, pagamentos, saldo e situação financeira
   generated/prisma/     Prisma Client gerado (não versionado)
   proxy.ts              checagem otimista de cookie nas rotas protegidas
 tests/

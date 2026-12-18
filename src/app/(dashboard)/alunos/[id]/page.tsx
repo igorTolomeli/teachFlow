@@ -1,9 +1,12 @@
 import {
+  BanIcon,
   CalendarDaysIcon,
   CalendarPlusIcon,
   HistoryIcon,
   PencilIcon,
+  RotateCcwIcon,
   UsersRoundIcon,
+  WalletIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,6 +18,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import {
   ActiveStatusBadge,
   AttendanceBadge,
+  ChargeStatusBadge,
   ClassStatusBadge,
 } from "@/components/shared/status-badges";
 import { Badge } from "@/components/ui/badge";
@@ -22,8 +26,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { addDays, toLocalDate } from "@/lib/local-time";
-import { classPath, editStudentPath, routes } from "@/lib/routes";
+import { formatCents } from "@/lib/money";
+import { chargePath, classPath, editStudentPath, routes } from "@/lib/routes";
 import { listStudentEnrollments } from "@/modules/classes/class.service";
+import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from "@/modules/financial/financial.labels";
+import { getStudentFinancialSummary } from "@/modules/financial/financial.service";
 import { getAttendanceSummary } from "@/modules/lessons/attendance.service";
 import { listStudentLessons, listUpcomingLessons } from "@/modules/lessons/lesson.service";
 import { formatPhone } from "@/modules/students/phone";
@@ -48,11 +55,12 @@ export default async function StudentPage(props: PageProps<"/alunos/[id]">) {
   const timeZone = context.organization.timezone;
   const from = addDays(toLocalDate(new Date(), timeZone), -90);
 
-  const [enrollments, upcoming, past, frequency] = await Promise.all([
+  const [enrollments, upcoming, past, frequency, finance] = await Promise.all([
     listStudentEnrollments(context, student.id),
     listUpcomingLessons(context, { studentId: student.id, limit: 10 }),
     listStudentLessons(context, student.id, { limit: 30, before: new Date() }),
     getAttendanceSummary(context, { studentId: student.id, from }),
+    getStudentFinancialSummary(context, student.id),
   ]);
   const active = student.status === "ACTIVE";
 
@@ -70,15 +78,24 @@ export default async function StudentPage(props: PageProps<"/alunos/[id]">) {
             </Button>
           )}
           <Button variant="outline" asChild>
-            <Link href={editStudentPath(student.id)}>
+            <Link href={`${routes.newCharge}?aluno=${student.id}`}>
+              <WalletIcon />
+              Nova cobrança
+            </Link>
+          </Button>
+          <Button variant="outline" size="icon" asChild>
+            <Link href={editStudentPath(student.id)} aria-label="Editar">
               <PencilIcon />
-              Editar
             </Link>
           </Button>
           <ActionDialog
             trigger={
-              <Button variant={active ? "ghost" : "secondary"}>
-                {active ? "Desativar" : "Reativar"}
+              <Button
+                variant={active ? "ghost" : "secondary"}
+                size="icon"
+                aria-label={active ? "Desativar" : "Reativar"}
+              >
+                {active ? <BanIcon /> : <RotateCcwIcon />}
               </Button>
             }
             title={active ? `Desativar ${student.name}?` : `Reativar ${student.name}?`}
@@ -140,6 +157,119 @@ export default async function StudentPage(props: PageProps<"/alunos/[id]">) {
               {frequency.unrecorded} aula(s) sem presença registrada.
             </p>
           )}
+        </Card>
+
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <CardTitle>Financeiro</CardTitle>
+            <CardDescription>Cobranças, pagamentos e saldo deste aluno.</CardDescription>
+            <CardAction>
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`${routes.finance}?aluno=${student.id}`}>Ver cobranças</Link>
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            {[
+              ["Cobranças", String(finance.chargeCount)],
+              ["Pago", formatCents(finance.paidCents)],
+              ["Saldo", formatCents(finance.remainingCents)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-lg bg-muted px-2 py-2.5">
+                <dt className="truncate text-[0.6875rem] font-bold text-muted-foreground">
+                  {label}
+                </dt>
+                <dd className="mt-0.5 text-subtitle tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {finance.limited && (
+            <p className="text-caption text-muted-foreground">
+              Mostrando as primeiras cobranças deste aluno.
+            </p>
+          )}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div>
+              <h3 className="mb-2 text-sm font-bold">Em aberto ({finance.openCharges.length})</h3>
+              {finance.openCharges.length === 0 ? (
+                <p className="text-caption text-muted-foreground">Nenhuma cobrança em aberto.</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {finance.openCharges.map((charge) => (
+                    <li key={charge.id} className="flex flex-wrap items-center gap-2 py-2">
+                      <div className="min-w-0 flex-1">
+                        <Link href={chargePath(charge.id)} className="font-bold hover:underline">
+                          {charge.description}
+                        </Link>
+                        <p className="text-caption text-muted-foreground tabular-nums">
+                          Saldo {formatCents(charge.remainingCents)} · Vence{" "}
+                          {formatDateOnly(charge.dueDate)}
+                        </p>
+                      </div>
+                      <ChargeStatusBadge status={charge.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <h3 className="mb-2 text-sm font-bold">Vencidas ({finance.overdueCharges.length})</h3>
+              {finance.overdueCharges.length === 0 ? (
+                <p className="text-caption text-muted-foreground">Nenhuma cobrança vencida.</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {finance.overdueCharges.map((charge) => (
+                    <li key={charge.id} className="flex flex-wrap items-center gap-2 py-2">
+                      <div className="min-w-0 flex-1">
+                        <Link href={chargePath(charge.id)} className="font-bold hover:underline">
+                          {charge.description}
+                        </Link>
+                        <p className="text-caption text-muted-foreground tabular-nums">
+                          Saldo {formatCents(charge.remainingCents)} · Venceu{" "}
+                          {formatDateOnly(charge.dueDate)}
+                        </p>
+                      </div>
+                      <ChargeStatusBadge status={charge.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+          <div>
+            <h3 className="mb-2 text-sm font-bold">Histórico de pagamentos</h3>
+            {finance.payments.length === 0 ? (
+              <EmptyState
+                icon={WalletIcon}
+                title="Nenhum pagamento"
+                description="Os pagamentos das cobranças deste aluno aparecem aqui."
+              />
+            ) : (
+              <ul className="divide-y divide-border">
+                {finance.payments.map((payment) => (
+                  <li key={payment.id} className="flex flex-wrap items-center gap-2 py-2">
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={chargePath(payment.chargeId)}
+                        className="font-bold hover:underline"
+                      >
+                        {formatCents(payment.amountCents)} · {payment.chargeDescription}
+                      </Link>
+                      <p className="text-caption text-muted-foreground">
+                        {formatDateOnly(payment.paidOn)} · {PAYMENT_METHOD_LABELS[payment.method]}
+                        {payment.status === "VOIDED" && payment.voidReason
+                          ? ` · ${payment.voidReason}`
+                          : ""}
+                      </p>
+                    </div>
+                    <Badge variant={payment.status === "VOIDED" ? "neutral" : "success"}>
+                      {PAYMENT_STATUS_LABELS[payment.status]}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </Card>
 
         <Card className="lg:col-span-3">

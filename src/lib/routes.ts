@@ -11,6 +11,9 @@ export const routes = {
   lessons: "/aulas",
   newLesson: "/aulas/nova",
   catalog: "/cadastros",
+  importData: "/cadastros/importar",
+  finance: "/financeiro",
+  newCharge: "/financeiro/nova",
 } as const;
 
 export const studentPath = (id: string) => `/alunos/${id}`;
@@ -19,6 +22,7 @@ export const classPath = (id: string) => `/turmas/${id}`;
 export const editClassPath = (id: string) => `/turmas/${id}/editar`;
 export const lessonPath = (id: string) => `/aulas/${id}`;
 export const editLessonPath = (id: string) => `/aulas/${id}/editar`;
+export const chargePath = (id: string) => `/financeiro/${id}`;
 
 /**
  * Accepts only same-origin relative paths for post-login redirects,

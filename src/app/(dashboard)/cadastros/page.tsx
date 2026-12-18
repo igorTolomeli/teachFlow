@@ -1,5 +1,15 @@
-import { DumbbellIcon, MapPinIcon, PencilIcon, PlusIcon, TagIcon } from "lucide-react";
+import {
+  BanIcon,
+  DumbbellIcon,
+  MapPinIcon,
+  PencilIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  TagIcon,
+  UploadIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -9,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { formatCents } from "@/lib/money";
+import { routes } from "@/lib/routes";
 import { SERVICE_FORMAT_LABELS } from "@/modules/catalog/catalog.labels";
 import { listLocations, listModalities, listServices } from "@/modules/catalog/catalog.service";
 
@@ -53,17 +64,20 @@ function Row({
 
 function EditButton() {
   return (
-    <Button variant="outline" size="sm">
+    <Button variant="outline" size="icon-sm" aria-label="Editar">
       <PencilIcon />
-      Editar
     </Button>
   );
 }
 
 function StatusButton({ active }: { active: boolean }) {
   return (
-    <Button variant={active ? "ghost" : "outline"} size="sm">
-      {active ? "Desativar" : "Reativar"}
+    <Button
+      variant={active ? "ghost" : "outline"}
+      size="icon-sm"
+      aria-label={active ? "Desativar" : "Reativar"}
+    >
+      {active ? <BanIcon /> : <RotateCcwIcon />}
     </Button>
   );
 }
@@ -83,6 +97,14 @@ export default async function CatalogPage() {
         title="Cadastros"
         description="Modalidades, serviços e locais usados em turmas, aulas e na agenda."
       />
+      <div className="-mt-4 mb-6">
+        <Button variant="outline" asChild>
+          <Link href={routes.importData}>
+            <UploadIcon />
+            Importar planilha
+          </Link>
+        </Button>
+      </div>
 
       <div className="flex flex-col gap-4">
         <Card id="modalidades">

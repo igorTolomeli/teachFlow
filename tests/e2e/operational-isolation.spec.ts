@@ -40,6 +40,15 @@ test("dados operacionais de outra organização respondem 404", async ({ browser
     await expect(pageA).toHaveURL(/\/alunos\/[0-9a-f-]{36}$/);
     const studentPath = new URL(pageA.url()).pathname;
 
+    await pageA.goto("/financeiro/nova");
+    await pageA.getByLabel("Aluno", { exact: true }).selectOption({ index: 1 });
+    await pageA.getByLabel("Descrição").fill("Cobrança secreta");
+    await pageA.getByLabel("Valor (R$)").fill("90,00");
+    await pageA.getByLabel("Vencimento").fill("2026-12-20");
+    await pageA.getByRole("button", { name: "Criar cobrança" }).click();
+    await expect(pageA).toHaveURL(/\/financeiro\/[0-9a-f-]{36}$/);
+    const chargePath = new URL(pageA.url()).pathname;
+
     expect((await pageA.goto(studentPath))?.status()).toBe(200);
     for (const path of [studentPath, `${studentPath}/editar`]) {
       await expectNotFoundPage(pageB, path);
@@ -50,12 +59,21 @@ test("dados operacionais de outra organização respondem 404", async ({ browser
     await pageB.goto("/alunos?status=ALL&busca=Secreto");
     await expect(pageB.getByText("Aluno Secreto")).toHaveCount(0);
 
+    expect((await pageA.goto(chargePath))?.status()).toBe(200);
+    await expectNotFoundPage(pageB, chargePath);
+    await expect(pageB.getByText("Cobrança secreta")).toHaveCount(0);
+    expect(await pageB.content()).not.toContain("Cobrança secreta");
+    await pageB.goto("/financeiro?busca=Secreto");
+    await expect(pageB.getByText("Cobrança secreta")).toHaveCount(0);
+
     for (const path of [
       `/turmas/${randomUUID()}`,
       `/turmas/${randomUUID()}/editar`,
       `/aulas/${randomUUID()}`,
       `/aulas/${randomUUID()}/editar`,
+      `/financeiro/${randomUUID()}`,
       "/alunos/nao-e-um-id",
+      "/financeiro/nao-e-um-id",
     ]) {
       await expectNotFoundPage(pageB, path);
     }
@@ -66,7 +84,15 @@ test("dados operacionais de outra organização respondem 404", async ({ browser
 });
 
 test("rotas operacionais exigem login", async ({ page }) => {
-  for (const path of ["/alunos", "/turmas", "/aulas", "/cadastros", "/aulas/nova"]) {
+  for (const path of [
+    "/alunos",
+    "/turmas",
+    "/aulas",
+    "/cadastros",
+    "/aulas/nova",
+    "/financeiro",
+    "/financeiro/nova",
+  ]) {
     await page.goto(path);
     await expect(page, path).toHaveURL(/\/entrar/);
   }

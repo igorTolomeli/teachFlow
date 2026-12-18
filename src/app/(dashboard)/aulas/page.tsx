@@ -1,13 +1,10 @@
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Form from "next/form";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { formatTime } from "@/lib/dates";
 import {
@@ -22,11 +19,11 @@ import {
 import { lessonPath, routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { listLocations, listModalities } from "@/modules/catalog/catalog.service";
-import { LESSON_STATUS_LABELS } from "@/modules/lessons/lesson.labels";
 import { LESSON_STATUSES } from "@/modules/lessons/lesson.schemas";
 import { listLessons, type LessonSummary } from "@/modules/lessons/lesson.service";
 
-import { LessonItem } from "../_components/lesson-item";
+import { AgendaFilters, AgendaInlineFilters } from "./agenda-filters";
+import { AgendaLesson } from "./agenda-lesson";
 
 export const metadata: Metadata = { title: "Aulas" };
 
@@ -56,6 +53,7 @@ const formatters = {
     month: "2-digit",
     timeZone: "UTC",
   }),
+  weekday: new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }),
   dayMonth: new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" }),
   month: new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }),
 };
@@ -108,8 +106,16 @@ export default async function LessonsPage(props: PageProps<"/aulas">) {
   const locationId = locations.find((item) => item.id === single(params.local))?.id ?? "";
   const status = LESSON_STATUSES.find((item) => item === single(params.status)) ?? "";
 
-  const { from, to } = range(view, date);
-  const lessons = await listLessons(context, { from, to, modalityId, locationId, status });
+  const weekFrom = startOfWeek(date);
+  const weekTo = addDays(weekFrom, 6);
+  const fetchRange = view === "mes" ? range(view, date) : { from: weekFrom, to: weekTo };
+  const lessons = await listLessons(context, {
+    from: fetchRange.from,
+    to: fetchRange.to,
+    modalityId,
+    locationId,
+    status,
+  });
   const byDay = new Map<LocalDate, LessonSummary[]>();
   for (const lesson of lessons) {
     const day = toLocalDate(lesson.startsAt, timeZone);
@@ -126,19 +132,36 @@ export default async function LessonsPage(props: PageProps<"/aulas">) {
     return `${routes.lessons}?${search.toString()}`;
   }
   const filtered = Boolean(modalityId || locationId || status);
+  const { from, to } = range(view, date);
   const days = Array.from(
     { length: (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 },
     (_, index) => addDays(from, index),
   );
+  const weekDays = Array.from({ length: 7 }, (_, index) => addDays(weekFrom, index));
+  const dayLessons = byDay.get(date) ?? [];
+  const weekLessons = weekDays.flatMap((day) => byDay.get(day) ?? []);
+  const weekDaysWithLessons = weekDays.filter((day) => (byDay.get(day) ?? []).length > 0);
+
+  const filterOptions = {
+    view,
+    date,
+    modalityId,
+    locationId,
+    status,
+    modalities: modalities.map((item) => ({ id: item.id, name: item.name })),
+    locations: locations.map((item) => ({ id: item.id, name: item.name })),
+  };
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageHeader
-          title="Aulas"
-          description="Agenda de aulas individuais, coletivas e das turmas."
-        />
-        <Button asChild>
+      <div className="mb-3 flex items-center justify-between gap-3 lg:mb-5">
+        <div className="min-w-0">
+          <h1 className="text-title lg:text-display">Aulas</h1>
+          <p className="hidden text-caption text-muted-foreground sm:block">
+            Agenda de aulas individuais, coletivas e das turmas.
+          </p>
+        </div>
+        <Button size="sm" className="lg:h-11 lg:px-5 lg:text-[0.9375rem]" asChild>
           <Link href={`${routes.newLesson}?data=${date < today ? today : date}`}>
             <PlusIcon />
             Nova aula
@@ -146,94 +169,100 @@ export default async function LessonsPage(props: PageProps<"/aulas">) {
         </Button>
       </div>
 
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" asChild>
-            <Link href={href({ date: shift(view, date, -1) })} aria-label="Período anterior">
-              <ChevronLeftIcon />
-            </Link>
-          </Button>
-          <Button variant="outline" size="icon" asChild>
-            <Link href={href({ date: shift(view, date, 1) })} aria-label="Próximo período">
-              <ChevronRightIcon />
-            </Link>
-          </Button>
-          <Button variant="ghost" size="sm" asChild>
-            <Link href={href({ date: today })}>Hoje</Link>
-          </Button>
-          <h2 className="ml-1 text-subtitle first-letter:uppercase">
+      <div className="mb-3 flex flex-col gap-2">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon-sm" asChild>
+              <Link href={href({ date: shift(view, date, -1) })} aria-label="Período anterior">
+                <ChevronLeftIcon />
+              </Link>
+            </Button>
+            <Button variant="outline" size="icon-sm" asChild>
+              <Link href={href({ date: shift(view, date, 1) })} aria-label="Próximo período">
+                <ChevronRightIcon />
+              </Link>
+            </Button>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href={href({ date: today })}>Hoje</Link>
+            </Button>
+            <div className="ml-auto md:hidden">
+              <AgendaFilters {...filterOptions} />
+            </div>
+          </div>
+          <h2 className="min-w-0 text-sm font-bold first-letter:uppercase sm:text-subtitle md:flex-1 md:truncate">
             {heading(view, date, from, to)}
           </h2>
+          <nav
+            aria-label="Visualização"
+            className="flex gap-1 rounded-lg bg-muted p-1 md:w-fit md:shrink-0"
+          >
+            {VIEWS.map((option) => (
+              <Link
+                key={option.value}
+                href={href({ view: option.value })}
+                aria-current={option.value === view ? "page" : undefined}
+                className={cn(
+                  "flex-1 rounded-md px-3 py-1.5 text-center text-sm font-bold text-muted-foreground transition-colors lg:flex-none lg:px-4 lg:py-2",
+                  option.value === view && "bg-card text-foreground shadow-xs",
+                )}
+              >
+                {option.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="hidden md:block lg:hidden">
+            <AgendaFilters {...filterOptions} />
+          </div>
         </div>
-        <nav aria-label="Visualização" className="flex gap-1 rounded-lg bg-muted p-1 lg:w-fit">
-          {VIEWS.map((option) => (
-            <Link
-              key={option.value}
-              href={href({ view: option.value })}
-              aria-current={option.value === view ? "page" : undefined}
-              className={cn(
-                "flex-1 rounded-md px-4 py-2 text-center text-sm font-bold text-muted-foreground transition-colors lg:flex-none",
-                option.value === view && "bg-card text-foreground shadow-xs",
-              )}
-            >
-              {option.label}
-            </Link>
-          ))}
-        </nav>
+        <AgendaInlineFilters {...filterOptions} />
+        {view !== "mes" && (
+          <nav
+            aria-label="Dias da semana"
+            className={cn(
+              "mx-auto grid w-full max-w-md grid-cols-7 gap-1",
+              view === "semana" && "md:hidden",
+              view === "dia" && "md:max-w-none",
+            )}
+          >
+            {weekDays.map((day) => {
+              const count = (byDay.get(day) ?? []).length;
+              const selected = day === date;
+              return (
+                <Link
+                  key={day}
+                  href={href({ date: day })}
+                  aria-current={selected ? "date" : undefined}
+                  aria-label={`${formatters.day.format(utcDate(day))}${count > 0 ? `, ${count} aula(s)` : ""}`}
+                  className={cn(
+                    "flex min-h-12 flex-col items-center justify-center rounded-lg py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
+                    selected ? "bg-brand-navy text-white" : "text-foreground hover:bg-muted",
+                    day === today && !selected && "ring-1 ring-primary",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "text-[0.625rem] font-bold uppercase",
+                      selected ? "text-white/80" : "text-muted-foreground",
+                    )}
+                  >
+                    {formatters.weekday.format(utcDate(day)).replace(".", "")}
+                  </span>
+                  <span className="text-sm font-extrabold tabular-nums">
+                    {Number(day.slice(8))}
+                  </span>
+                  <span
+                    className={cn(
+                      "mt-0.5 size-1.5 rounded-full",
+                      count > 0 ? "bg-brand-lime" : "bg-transparent",
+                    )}
+                    aria-hidden="true"
+                  />
+                </Link>
+              );
+            })}
+          </nav>
+        )}
       </div>
-
-      <Form action="" className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        <input type="hidden" name="view" value={view} />
-        <input type="hidden" name="data" value={date} />
-        <label htmlFor="modalidade" className="sr-only">
-          Modalidade
-        </label>
-        <NativeSelect
-          id="modalidade"
-          name="modalidade"
-          defaultValue={modalityId}
-          className="sm:w-48"
-        >
-          <NativeSelectOption value="">Todas as modalidades</NativeSelectOption>
-          {modalities.map((modality) => (
-            <NativeSelectOption key={modality.id} value={modality.id}>
-              {modality.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <label htmlFor="local" className="sr-only">
-          Local
-        </label>
-        <NativeSelect id="local" name="local" defaultValue={locationId} className="sm:w-48">
-          <NativeSelectOption value="">Todos os locais</NativeSelectOption>
-          {locations.map((location) => (
-            <NativeSelectOption key={location.id} value={location.id}>
-              {location.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <label htmlFor="status" className="sr-only">
-          Status
-        </label>
-        <NativeSelect id="status" name="status" defaultValue={status} className="sm:w-44">
-          <NativeSelectOption value="">Todos os status</NativeSelectOption>
-          {LESSON_STATUSES.map((item) => (
-            <NativeSelectOption key={item} value={item}>
-              {LESSON_STATUS_LABELS[item]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <div className="flex gap-2">
-          <Button type="submit" variant="secondary" className="flex-1 sm:flex-none">
-            Filtrar
-          </Button>
-          {filtered && (
-            <Button variant="ghost" asChild>
-              <Link href={`${routes.lessons}?view=${view}&data=${date}`}>Limpar</Link>
-            </Button>
-          )}
-        </div>
-      </Form>
 
       {view === "mes" ? (
         <MonthGrid
@@ -244,7 +273,7 @@ export default async function LessonsPage(props: PageProps<"/aulas">) {
           timeZone={timeZone}
           dayHref={(day) => href({ view: "dia", date: day })}
         />
-      ) : lessons.length === 0 ? (
+      ) : (view === "dia" ? dayLessons : weekLessons).length === 0 ? (
         <EmptyState
           icon={CalendarDaysIcon}
           title={
@@ -271,42 +300,83 @@ export default async function LessonsPage(props: PageProps<"/aulas">) {
           }
         />
       ) : view === "dia" ? (
-        <Card className="gap-0 p-2 sm:p-3">
-          <ul className="divide-y divide-border">
-            {lessons.map((lesson) => (
-              <LessonItem key={lesson.id} lesson={lesson} timeZone={timeZone} />
-            ))}
-          </ul>
-        </Card>
+        <ul className="flex w-full flex-col gap-2">
+          {dayLessons.map((lesson) => (
+            <AgendaLesson key={lesson.id} lesson={lesson} timeZone={timeZone} />
+          ))}
+        </ul>
       ) : (
-        <div className="flex flex-col gap-3">
-          {days.map((day) => {
-            const items = byDay.get(day) ?? [];
-            return (
-              <Card
-                key={day}
-                className={cn("gap-1 p-2 sm:p-3", day === today && "ring-2 ring-primary")}
-              >
-                <Link
-                  href={href({ view: "dia", date: day })}
-                  className="flex items-center justify-between px-2 pt-1 text-sm font-bold capitalize hover:underline"
-                >
-                  {formatters.dayShort.format(utcDate(day))}
-                  <span className="text-caption font-semibold text-muted-foreground normal-case">
-                    {items.length === 0 ? "Sem aulas" : `${items.length} aula(s)`}
-                  </span>
-                </Link>
-                {items.length > 0 && (
-                  <ul className="divide-y divide-border">
+        <>
+          <div className="flex flex-col gap-4 md:hidden">
+            {weekDaysWithLessons.map((day) => {
+              const items = byDay.get(day) ?? [];
+              return (
+                <section key={day} aria-labelledby={`dia-${day}`}>
+                  <Link
+                    id={`dia-${day}`}
+                    href={href({ view: "dia", date: day })}
+                    className="mb-1.5 flex items-baseline justify-between px-1 text-sm font-bold capitalize hover:underline"
+                  >
+                    {formatters.dayShort.format(utcDate(day))}
+                    <span className="text-caption font-semibold text-muted-foreground normal-case">
+                      {items.length} aula(s)
+                    </span>
+                  </Link>
+                  <ul className="flex flex-col gap-2">
                     {items.map((lesson) => (
-                      <LessonItem key={lesson.id} lesson={lesson} timeZone={timeZone} />
+                      <AgendaLesson key={lesson.id} lesson={lesson} timeZone={timeZone} />
                     ))}
                   </ul>
-                )}
-              </Card>
-            );
-          })}
-        </div>
+                </section>
+              );
+            })}
+          </div>
+          <div className="hidden md:grid md:grid-cols-7 md:gap-2">
+            {weekDays.map((day) => {
+              const items = byDay.get(day) ?? [];
+              const selected = day === date;
+              return (
+                <section
+                  key={day}
+                  aria-labelledby={`coluna-${day}`}
+                  className={cn(
+                    "min-w-0 rounded-xl bg-card p-2",
+                    selected && "ring-2 ring-primary",
+                    day === today && !selected && "ring-1 ring-primary/50",
+                  )}
+                >
+                  <Link
+                    id={`coluna-${day}`}
+                    href={href({ view: "dia", date: day })}
+                    className="mb-2 flex items-baseline justify-between gap-1 px-0.5 text-xs font-bold uppercase hover:underline"
+                  >
+                    <span>
+                      {formatters.weekday.format(utcDate(day)).replace(".", "")}{" "}
+                      <span className="tabular-nums">{Number(day.slice(8))}</span>
+                    </span>
+                    <span className="text-[0.6875rem] font-semibold text-muted-foreground normal-case">
+                      {items.length === 0 ? "—" : items.length}
+                    </span>
+                  </Link>
+                  {items.length === 0 ? (
+                    <p className="px-0.5 text-[0.6875rem] text-muted-foreground">Sem aulas</p>
+                  ) : (
+                    <ul className="flex flex-col gap-1.5">
+                      {items.map((lesson) => (
+                        <AgendaLesson
+                          key={lesson.id}
+                          lesson={lesson}
+                          timeZone={timeZone}
+                          variant="column"
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </>
       )}
     </>
   );

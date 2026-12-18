@@ -112,6 +112,10 @@ model Organization {
   classEnrollments   ClassEnrollment[]
   lessons            Lesson[]
   lessonParticipants LessonParticipant[]
+  charges            Charge[]
+  payments           Payment[]
+  importBatches      ImportBatch[]
+  importKeys         ImportKey[]
 
   @@map("organizations")
 }
@@ -126,8 +130,10 @@ model OrganizationMembership {
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  taughtClasses Class[]
-  taughtLessons Lesson[]
+  taughtClasses  Class[]
+  taughtLessons  Lesson[]
+  voidedPayments Payment[]     @relation("PaymentVoidedBy")
+  importBatches  ImportBatch[]
 
   @@unique([organizationId, userId])
   @@index([userId])
@@ -209,6 +215,7 @@ model Student {
 
   enrollments    ClassEnrollment[]
   participations LessonParticipant[]
+  charges        Charge[]
 
   @@unique([organizationId, phone])
   @@index([organizationId, status, name])
@@ -257,6 +264,7 @@ model Service {
 
   classes Class[]
   lessons Lesson[]
+  charges Charge[]
 
   @@unique([organizationId, modalityId, normalizedName])
   @@index([organizationId, status])
@@ -316,6 +324,7 @@ model Class {
   schedules   ClassSchedule[]
   enrollments ClassEnrollment[]
   lessons     Lesson[]
+  charges     Charge[]
 
   @@index([organizationId, status])
   @@map("classes")
@@ -401,6 +410,7 @@ model Lesson {
   updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   participants LessonParticipant[]
+  charges      Charge[]
 
   @@unique([classId, occurrenceStartsAt])
   @@index([organizationId, startsAt])
@@ -433,4 +443,141 @@ model LessonParticipant {
   @@index([organizationId, studentId])
   @@index([studentId, status])
   @@map("lesson_participants")
+}
+
+// ---------------------------------------------------------------------------
+// Financial core (Phase 2C.1). Amounts are integer cents. Charge balance and
+// status are derived from confirmed payments and the due date; they are never
+// stored. Confirmed payments are voided, never deleted.
+// ---------------------------------------------------------------------------
+
+enum PaymentMethod {
+  CASH
+  PIX
+  TRANSFER
+  CARD
+  OTHER
+
+  @@map("payment_method")
+}
+
+enum PaymentStatus {
+  CONFIRMED
+  VOIDED
+
+  @@map("payment_status")
+}
+
+model Charge {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  studentId      String       @map("student_id") @db.Uuid
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  description    String       @db.VarChar(200)
+  /// Money in integer cents (BRL). Remaining balance is amount minus confirmed payments.
+  amountCents    Int          @map("amount_cents")
+  /// Local calendar date in the organization's time zone.
+  dueDate        DateTime     @map("due_date") @db.Date
+  notes          String?      @db.VarChar(2000)
+  serviceId      String?      @map("service_id") @db.Uuid
+  service        Service?     @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  classId        String?      @map("class_id") @db.Uuid
+  class          Class?       @relation(fields: [classId], references: [id], onDelete: Restrict)
+  lessonId       String?      @map("lesson_id") @db.Uuid
+  lesson         Lesson?      @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  canceledAt     DateTime?    @map("canceled_at") @db.Timestamptz(3)
+  cancelReason   String?      @map("cancel_reason") @db.VarChar(300)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  payments Payment[]
+
+  @@index([organizationId, studentId])
+  @@index([organizationId, dueDate])
+  @@map("charges")
+}
+
+model Payment {
+  id                   String                  @id @default(uuid(7)) @db.Uuid
+  organizationId       String                  @map("organization_id") @db.Uuid
+  organization         Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  chargeId             String                  @map("charge_id") @db.Uuid
+  charge               Charge                  @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  /// Money in integer cents (BRL).
+  amountCents          Int                     @map("amount_cents")
+  paidAt               DateTime                @map("paid_at") @db.Timestamptz(3)
+  method               PaymentMethod
+  notes                String?                 @db.VarChar(1000)
+  status               PaymentStatus           @default(CONFIRMED)
+  voidedAt             DateTime?               @map("voided_at") @db.Timestamptz(3)
+  voidReason           String?                 @map("void_reason") @db.VarChar(300)
+  /// Membership that voided the payment. Restrict keeps the financial history if the member is later removed.
+  voidedByMembershipId String?                 @map("voided_by_membership_id") @db.Uuid
+  voidedBy             OrganizationMembership? @relation("PaymentVoidedBy", fields: [voidedByMembershipId], references: [id], onDelete: Restrict)
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([organizationId, chargeId])
+  @@index([chargeId, createdAt])
+  @@index([voidedByMembershipId])
+  @@map("payments")
+}
+
+// ---------------------------------------------------------------------------
+// Spreadsheet import (Phase 2C.4). The file itself is not stored. Keys keep
+// a repeated import from creating the same record again.
+// ---------------------------------------------------------------------------
+
+enum ImportEntity {
+  STUDENT
+  MODALITY
+  SERVICE
+  CLASS
+  ENROLLMENT
+  CHARGE
+  PAYMENT
+
+  @@map("import_entity")
+}
+
+enum ImportBatchStatus {
+  COMPLETED
+  FAILED
+
+  @@map("import_batch_status")
+}
+
+model ImportBatch {
+  id                    String             @id @default(uuid(7)) @db.Uuid
+  organizationId        String             @map("organization_id") @db.Uuid
+  organization          Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdByMembershipId String             @map("created_by_membership_id") @db.Uuid
+  createdBy             OrganizationMembership @relation(fields: [createdByMembershipId], references: [id], onDelete: Restrict)
+  fileName              String             @map("file_name") @db.VarChar(200)
+  contentHash           String             @map("content_hash") @db.VarChar(64)
+  status                ImportBatchStatus
+  report                Json
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  keys ImportKey[]
+
+  @@index([organizationId, createdAt])
+  @@map("import_batches")
+}
+
+model ImportKey {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  entity         ImportEntity
+  externalKey    String       @map("external_key") @db.VarChar(180)
+  domainId       String       @map("domain_id") @db.Uuid
+  batchId        String       @map("batch_id") @db.Uuid
+  batch          ImportBatch  @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, entity, externalKey])
+  @@index([batchId])
+  @@map("import_keys")
 }

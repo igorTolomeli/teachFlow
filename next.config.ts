@@ -3,6 +3,11 @@ import type { NextConfig } from "next";
 import { parseTunnelHosts } from "./src/lib/dev-tunnel";
 
 const nextConfig: NextConfig = {
+  // ExcelJS is a Node library; keep it out of the client bundle.
+  serverExternalPackages: ["exceljs", "openai"],
+  experimental: {
+    serverActions: { bodySizeLimit: "2mb" },
+  },
   // Cache Components stays off while every screen depends on the session:
   // pages that read the session render per request (see docs/DEVELOPMENT.md).
   cacheComponents: false,

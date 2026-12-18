@@ -18,10 +18,30 @@ test("navigation adapts to the viewport without horizontal scroll", async ({
   await completeOnboarding(page, teacher);
 
   const nav = page.getByRole("navigation", { name: "Principal" });
-  await expect(nav).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
-  await expect(nav.getByRole("link", { name: "Conta" })).toBeVisible({ visible: isMobile });
+  await expect(nav).toBeVisible({ visible: !isMobile });
+  if (!isMobile) {
+    await expect(nav.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("button", { name: "Abrir menu" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Cadastros" })).toBeVisible();
+  }
   await expectNoHorizontalScroll(page);
+
+  if (isMobile) {
+    await expect(page.getByRole("button", { name: "Abrir menu" })).toBeVisible();
+    await page.getByRole("button", { name: "Abrir menu" }).click();
+    const drawer = page.getByRole("dialog");
+    const modules = drawer.getByRole("navigation", { name: "Módulos" });
+    await expect(modules.getByRole("link", { name: "Início" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(modules.getByRole("link", { name: "Conta" })).toBeVisible();
+    await expect(modules.getByRole("link", { name: "Cadastros" })).toBeVisible();
+    await expect(modules.getByRole("link", { name: "Financeiro" })).toBeVisible();
+    await modules.getByRole("link", { name: "Conta" }).click();
+    await expect(page).toHaveURL(/\/conta$/);
+    await expect(drawer).toBeHidden();
+  }
 
   await page.goto("/conta");
   await expectNoHorizontalScroll(page);

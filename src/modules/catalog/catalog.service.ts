@@ -63,22 +63,33 @@ export async function listModalities(
   return (await findModalities(orgId(context), filter.status)).map(toModality);
 }
 
-export async function getModality(context: OrganizationContext, id: string): Promise<Modality> {
-  const row = isUuid(id) ? await findModality(orgId(context), id) : null;
+export async function getModality(
+  context: OrganizationContext,
+  id: string,
+  db: Db = prisma,
+): Promise<Modality> {
+  const row = isUuid(id) ? await findModality(orgId(context), id, db) : null;
   if (!row) throw new NotFoundError("Modalidade não encontrada.");
   return toModality(row);
 }
 
 const DUPLICATE_MODALITY = "Já existe uma modalidade com esse nome.";
 
-export async function createModality(context: OrganizationContext, input: unknown) {
+export async function createModality(
+  context: OrganizationContext,
+  input: unknown,
+  db: Db = prisma,
+) {
   const data = parseInput(modalityInputSchema, input, "Revise os dados da modalidade.");
   const normalizedName = normalizeName(data.name);
-  if (await findModalityByName(orgId(context), normalizedName)) {
+  if (await findModalityByName(orgId(context), normalizedName, db)) {
     throw duplicateName(DUPLICATE_MODALITY);
   }
   try {
-    const row = await insertModality({ organizationId: orgId(context), normalizedName, ...data });
+    const row = await insertModality(
+      { organizationId: orgId(context), normalizedName, ...data },
+      db,
+    );
     return toModality(row);
   } catch (error) {
     if (isUniqueViolation(error)) throw duplicateName(DUPLICATE_MODALITY);
@@ -127,16 +138,24 @@ export async function listServices(
   return findServices(orgId(context), filter);
 }
 
-export async function getService(context: OrganizationContext, id: string): Promise<Service> {
-  const row = isUuid(id) ? await findService(orgId(context), id) : null;
+export async function getService(
+  context: OrganizationContext,
+  id: string,
+  db: Db = prisma,
+): Promise<Service> {
+  const row = isUuid(id) ? await findService(orgId(context), id, db) : null;
   if (!row) throw new NotFoundError("Serviço não encontrado.");
   return row;
 }
 
 const DUPLICATE_SERVICE = "Já existe um serviço com esse nome nesta modalidade.";
 
-async function requireActiveModality(context: OrganizationContext, modalityId: string) {
-  const modality = await findModality(orgId(context), modalityId);
+async function requireActiveModality(
+  context: OrganizationContext,
+  modalityId: string,
+  db: Db = prisma,
+) {
+  const modality = await findModality(orgId(context), modalityId, db);
   if (!modality || modality.status !== "ACTIVE") {
     throw new ValidationError("Modalidade inválida.", {
       modalityId: ["Selecione uma modalidade ativa."],
@@ -145,25 +164,28 @@ async function requireActiveModality(context: OrganizationContext, modalityId: s
   return modality;
 }
 
-export async function createService(context: OrganizationContext, input: unknown) {
+export async function createService(context: OrganizationContext, input: unknown, db: Db = prisma) {
   const data = parseInput(serviceInputSchema, input, "Revise os dados do serviço.");
-  await requireActiveModality(context, data.modalityId);
+  await requireActiveModality(context, data.modalityId, db);
   const normalizedName = normalizeName(data.name);
-  if (await findServiceByName(orgId(context), data.modalityId, normalizedName)) {
+  if (await findServiceByName(orgId(context), data.modalityId, normalizedName, db)) {
     throw duplicateName(DUPLICATE_SERVICE);
   }
   try {
-    return await insertService({
-      organizationId: orgId(context),
-      modalityId: data.modalityId,
-      name: data.name,
-      normalizedName,
-      description: data.description,
-      format: data.format,
-      durationMinutes: data.durationMinutes,
-      capacity: data.capacity,
-      priceCents: data.price,
-    });
+    return await insertService(
+      {
+        organizationId: orgId(context),
+        modalityId: data.modalityId,
+        name: data.name,
+        normalizedName,
+        description: data.description,
+        format: data.format,
+        durationMinutes: data.durationMinutes,
+        capacity: data.capacity,
+        priceCents: data.price,
+      },
+      db,
+    );
   } catch (error) {
     if (isUniqueViolation(error)) throw duplicateName(DUPLICATE_SERVICE);
     throw error;
@@ -253,14 +275,18 @@ export async function getLocation(context: OrganizationContext, id: string): Pro
 
 const DUPLICATE_LOCATION = "Já existe um local com esse nome.";
 
-export async function createLocation(context: OrganizationContext, input: unknown) {
+export async function createLocation(
+  context: OrganizationContext,
+  input: unknown,
+  db: Db = prisma,
+) {
   const data = parseInput(locationInputSchema, input, "Revise os dados do local.");
   const normalizedName = normalizeName(data.name);
-  if (await findLocationByName(orgId(context), normalizedName)) {
+  if (await findLocationByName(orgId(context), normalizedName, db)) {
     throw duplicateName(DUPLICATE_LOCATION);
   }
   try {
-    return await insertLocation({ organizationId: orgId(context), normalizedName, ...data });
+    return await insertLocation({ organizationId: orgId(context), normalizedName, ...data }, db);
   } catch (error) {
     if (isUniqueViolation(error)) throw duplicateName(DUPLICATE_LOCATION);
     throw error;

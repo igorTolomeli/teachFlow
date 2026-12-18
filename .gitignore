@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (.env.example and .env.test hold no real secrets)
 .env*
+.env.local
 !.env.example
 !.env.test
 

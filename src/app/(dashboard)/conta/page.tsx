@@ -1,4 +1,4 @@
-import { LayersIcon, LogOutIcon } from "lucide-react";
+import { LayersIcon, LogOutIcon, WalletIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -58,6 +58,21 @@ export default async function AccountPage() {
             <Link href={routes.catalog}>
               <LayersIcon />
               Gerenciar cadastros
+            </Link>
+          </Button>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Financeiro</CardTitle>
+            <CardDescription>
+              Cobranças, pagamentos, saldos e histórico de cada aluno.
+            </CardDescription>
+          </CardHeader>
+          <Button variant="outline" className="w-full sm:w-auto sm:self-start" asChild>
+            <Link href={routes.finance}>
+              <WalletIcon />
+              Abrir financeiro
             </Link>
           </Button>
         </Card>
