@@ -6,9 +6,14 @@ import type { OrganizationRole } from "@/generated/prisma/client";
 import { prisma } from "@/lib/database/prisma";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 
+import type { Db } from "@/lib/database/prisma";
+import { isUuid } from "@/lib/validation";
+
 import {
   createOrganizationWithMember,
   findFirstMembership,
+  findMemberById,
+  findMembers,
   findMembership,
   lockUser,
   type MembershipWithOrganization,
@@ -86,6 +91,35 @@ export async function resolveOrganizationContext(
 
   const membership = await findFirstMembership(userId);
   return membership ? toContext(membership) : null;
+}
+
+export type Teacher = { membershipId: string; name: string; role: OrganizationRole };
+
+/** Members who can teach lessons in the organization (every role, for now). */
+export async function listTeachers(context: OrganizationContext): Promise<Teacher[]> {
+  const members = await findMembers(context.organization.id);
+  return members.map((member) => ({
+    membershipId: member.id,
+    name: member.user.name,
+    role: member.role,
+  }));
+}
+
+/** A teacher of the caller's organization; other organizations' ids are not found. */
+export async function requireTeacher(
+  context: OrganizationContext,
+  membershipId: string,
+  db: Db = prisma,
+): Promise<Teacher> {
+  const member = isUuid(membershipId)
+    ? await findMemberById(context.organization.id, membershipId, db)
+    : null;
+  if (!member) {
+    throw new ValidationError("Professor inválido.", {
+      teacherMembershipId: ["Selecione um professor da organização."],
+    });
+  }
+  return { membershipId: member.id, name: member.user.name, role: member.role };
 }
 
 /** Same as resolveOrganizationContext, but fails with NotFoundError (no existence leak). */

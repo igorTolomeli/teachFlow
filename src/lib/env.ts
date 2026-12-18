@@ -21,6 +21,12 @@ export const serverEnvSchema = z.object({
     .toLowerCase()
     .optional()
     .transform((value) => (value ? value : undefined)),
+  LESSON_GENERATION_HORIZON_DAYS: z.coerce
+    .number()
+    .int()
+    .min(7, "LESSON_GENERATION_HORIZON_DAYS deve ser de 7 a 366 dias")
+    .max(366, "LESSON_GENERATION_HORIZON_DAYS deve ser de 7 a 366 dias")
+    .default(60),
   DEV_TUNNEL_HOSTS: z
     .string()
     .optional()

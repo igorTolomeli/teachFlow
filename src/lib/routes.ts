@@ -4,7 +4,21 @@ export const routes = {
   onboarding: "/onboarding",
   dashboard: "/painel",
   account: "/conta",
+  students: "/alunos",
+  newStudent: "/alunos/novo",
+  classes: "/turmas",
+  newClass: "/turmas/nova",
+  lessons: "/aulas",
+  newLesson: "/aulas/nova",
+  catalog: "/cadastros",
 } as const;
+
+export const studentPath = (id: string) => `/alunos/${id}`;
+export const editStudentPath = (id: string) => `/alunos/${id}/editar`;
+export const classPath = (id: string) => `/turmas/${id}`;
+export const editClassPath = (id: string) => `/turmas/${id}/editar`;
+export const lessonPath = (id: string) => `/aulas/${id}`;
+export const editLessonPath = (id: string) => `/aulas/${id}/editar`;
 
 /**
  * Accepts only same-origin relative paths for post-login redirects,

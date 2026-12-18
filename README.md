@@ -4,15 +4,17 @@ Plataforma de gestão para professores e profissionais autônomos do esporte (fu
 tennis, vôlei, tênis, padel, futebol, natação, funcional, personal trainers e outras modalidades):
 turmas e aulas individuais, presença, lista de espera e cobranças.
 
-| Assunto                                                  | Onde                                           |
-| -------------------------------------------------------- | ---------------------------------------------- |
-| Produto, roadmap e **regras arquiteturais obrigatórias** | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
-| Docker, variáveis, túnel, banco, testes e decisões       | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)   |
-| Regras para agentes de IA                                | [`AGENTS.md`](AGENTS.md)                       |
+| Assunto                                                  | Onde                                                   |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| Produto, roadmap e **regras arquiteturais obrigatórias** | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)         |
+| Docker, variáveis, túnel, banco, testes e decisões       | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)           |
+| Alunos, turmas, aulas, agenda, presença e services de IA | [`docs/OPERATIONAL-CORE.md`](docs/OPERATIONAL-CORE.md) |
+| Regras para agentes de IA                                | [`AGENTS.md`](AGENTS.md)                               |
 
-**Estado atual: Fases 0 e 1** — fundação técnica, autenticação de professores, organização,
-onboarding e isolamento de dados por organização. Alunos, modalidades, turmas, aulas, presença,
-WhatsApp, financeiro e IA ainda não existem.
+**Estado atual: Fase 2B (núcleo operacional), aguardando revisão** — além da fundação, autenticação
+e multi-tenancy (Fases 0 e 1): alunos, modalidades, serviços, locais, turmas e matrículas, aulas
+individuais e coletivas (avulsas e recorrentes), agenda, conflitos, presença e painel com dados
+reais. WhatsApp, lista de espera, financeiro e IA ainda não existem.
 
 ## Requisitos
 
@@ -116,7 +118,7 @@ src/
   app/                  rotas (App Router) — adaptadores finos
     (auth)/             /entrar e /cadastro
     onboarding/         criação da organização (server action)
-    (dashboard)/        /painel e /conta (exigem organização)
+    (dashboard)/        /painel, /aulas, /turmas, /alunos, /cadastros e /conta (exigem organização)
     api/auth/[...all]/  handler do Better Auth
     api/organizations/  leitura da organização atual / por id, sempre com membership
     api/health/         healthcheck (conexão com o banco), usado pelo Docker
@@ -125,8 +127,12 @@ src/
     shared/             componentes de produto reutilizáveis
     layout/             AppShell, sidebar desktop, navegação inferior mobile
   lib/                  env, banco, auth, erros, logger, utilitários
-  modules/
-    organizations/      schemas, repository e service (casos de uso)
+  modules/              schemas, repository e service (casos de uso) por domínio
+    organizations/      organização, membership e professores
+    catalog/            modalidades, serviços e locais
+    students/           alunos
+    lessons/            aulas, conflitos, disponibilidade e presença
+    classes/            turmas, matrículas e geração de aulas
   generated/prisma/     Prisma Client gerado (não versionado)
   proxy.ts              checagem otimista de cookie nas rotas protegidas
 tests/

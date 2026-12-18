@@ -21,8 +21,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 TeachFlow é uma plataforma de gestão para professores e profissionais autônomos do esporte
 (várias modalidades; aulas individuais e coletivas). Antes de alterar código, leia
 `docs/ARCHITECTURE.md` (produto e **regras obrigatórias**, seção 4 — fonte de verdade) e
-`docs/DEVELOPMENT.md` (ambiente, Docker, testes e decisões). Este arquivo é um resumo; em caso de
-dúvida, vale o `ARCHITECTURE.md`.
+`docs/DEVELOPMENT.md` (ambiente, Docker, testes e decisões). Para alunos, turmas, aulas, agenda,
+presença, recorrência, conflitos e services para IA, leia `docs/OPERATIONAL-CORE.md`. Este arquivo
+é um resumo; em caso de dúvida, vale o `ARCHITECTURE.md`.
 
 ## Escopo
 

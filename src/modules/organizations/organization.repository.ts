@@ -40,6 +40,21 @@ export async function lockUser(userId: string, db: Prisma.TransactionClient) {
   return rows.length > 0;
 }
 
+export function findMembers(organizationId: string, db: Db = prisma) {
+  return db.organizationMembership.findMany({
+    where: { organizationId },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, role: true, user: { select: { name: true } } },
+  });
+}
+
+export function findMemberById(organizationId: string, membershipId: string, db: Db = prisma) {
+  return db.organizationMembership.findFirst({
+    where: { id: membershipId, organizationId },
+    select: { id: true, role: true, user: { select: { name: true } } },
+  });
+}
+
 export function createOrganizationWithMember(
   data: { name: string; timezone: string; userId: string; role: OrganizationRole },
   db: Db = prisma,

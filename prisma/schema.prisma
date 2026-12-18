@@ -103,7 +103,15 @@ model Organization {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships OrganizationMembership[]
+  memberships        OrganizationMembership[]
+  students           Student[]
+  modalities         Modality[]
+  services           Service[]
+  locations          Location[]
+  classes            Class[]
+  classEnrollments   ClassEnrollment[]
+  lessons            Lesson[]
+  lessonParticipants LessonParticipant[]
 
   @@map("organizations")
 }
@@ -118,7 +126,311 @@ model OrganizationMembership {
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  taughtClasses Class[]
+  taughtLessons Lesson[]
+
   @@unique([organizationId, userId])
   @@index([userId])
   @@map("organization_memberships")
+}
+
+// ---------------------------------------------------------------------------
+// Operational core (Phase 2B). Every table carries organization_id; foreign
+// keys to other tenant rows are validated by the use cases against the same
+// organization. Records with history are deactivated, never deleted.
+// ---------------------------------------------------------------------------
+
+enum ActiveStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("active_status")
+}
+
+enum ServiceFormat {
+  INDIVIDUAL
+  GROUP
+
+  @@map("service_format")
+}
+
+enum ClassStatus {
+  ACTIVE
+  INACTIVE
+  ENDED
+
+  @@map("class_status")
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  ENDED
+
+  @@map("enrollment_status")
+}
+
+enum LessonStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELED
+
+  @@map("lesson_status")
+}
+
+enum ParticipantStatus {
+  BOOKED
+  CANCELED
+
+  @@map("participant_status")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+
+  @@map("attendance_status")
+}
+
+model Student {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  name           String       @db.VarChar(120)
+  /// E.164 (e.g. +5521987654321); the student's identity for WhatsApp.
+  phone          String       @db.VarChar(16)
+  email          String?      @db.VarChar(254)
+  birthDate      DateTime?    @map("birth_date") @db.Date
+  notes          String?      @db.VarChar(2000)
+  status         ActiveStatus @default(ACTIVE)
+  deactivatedAt  DateTime?    @map("deactivated_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  enrollments    ClassEnrollment[]
+  participations LessonParticipant[]
+
+  @@unique([organizationId, phone])
+  @@index([organizationId, status, name])
+  @@map("students")
+}
+
+model Modality {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  name           String       @db.VarChar(80)
+  /// Lowercase, accent-free, single-spaced name used for duplicate detection.
+  normalizedName String       @map("normalized_name") @db.VarChar(80)
+  description    String?      @db.VarChar(500)
+  status         ActiveStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  services Service[]
+  classes  Class[]
+  lessons  Lesson[]
+
+  @@unique([organizationId, normalizedName])
+  @@index([organizationId, status])
+  @@map("modalities")
+}
+
+model Service {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  organizationId  String        @map("organization_id") @db.Uuid
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  modalityId      String        @map("modality_id") @db.Uuid
+  modality        Modality      @relation(fields: [modalityId], references: [id], onDelete: Restrict)
+  name            String        @db.VarChar(80)
+  normalizedName  String        @map("normalized_name") @db.VarChar(80)
+  description     String?       @db.VarChar(500)
+  format          ServiceFormat
+  durationMinutes Int           @map("duration_minutes")
+  /// Default capacity for lessons of this service (always 1 for INDIVIDUAL).
+  capacity        Int
+  /// Money in integer cents (BRL).
+  priceCents      Int           @map("price_cents")
+  status          ActiveStatus  @default(ACTIVE)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  classes Class[]
+  lessons Lesson[]
+
+  @@unique([organizationId, modalityId, normalizedName])
+  @@index([organizationId, status])
+  @@index([modalityId])
+  @@map("services")
+}
+
+model Location {
+  id                      String       @id @default(uuid(7)) @db.Uuid
+  organizationId          String       @map("organization_id") @db.Uuid
+  organization            Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  name                    String       @db.VarChar(80)
+  normalizedName          String       @map("normalized_name") @db.VarChar(80)
+  address                 String?      @db.VarChar(300)
+  notes                   String?      @db.VarChar(1000)
+  /// When true the location never blocks overlapping lessons (e.g. home visits).
+  allowsConcurrentLessons Boolean      @default(false) @map("allows_concurrent_lessons")
+  status                  ActiveStatus @default(ACTIVE)
+  createdAt               DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  classes Class[]
+  lessons Lesson[]
+
+  @@unique([organizationId, normalizedName])
+  @@index([organizationId, status])
+  @@map("locations")
+}
+
+/// Turma: the recurring structure. Concrete occurrences live in Lesson.
+model Class {
+  id                  String                 @id @default(uuid(7)) @db.Uuid
+  organizationId      String                 @map("organization_id") @db.Uuid
+  organization        Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  name                String                 @db.VarChar(120)
+  description         String?                @db.VarChar(1000)
+  modalityId          String                 @map("modality_id") @db.Uuid
+  modality            Modality               @relation(fields: [modalityId], references: [id], onDelete: Restrict)
+  serviceId           String                 @map("service_id") @db.Uuid
+  service             Service                @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  locationId          String                 @map("location_id") @db.Uuid
+  location            Location               @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  teacherMembershipId String                 @map("teacher_membership_id") @db.Uuid
+  teacher             OrganizationMembership @relation(fields: [teacherMembershipId], references: [id], onDelete: Restrict)
+  capacity            Int
+  durationMinutes     Int                    @map("duration_minutes")
+  /// Local calendar dates in the organization's time zone.
+  startDate           DateTime               @map("start_date") @db.Date
+  endDate             DateTime?              @map("end_date") @db.Date
+  status              ClassStatus            @default(ACTIVE)
+  /// Last local date covered by lesson generation.
+  generatedUntil      DateTime?              @map("generated_until") @db.Date
+  endedAt             DateTime?              @map("ended_at") @db.Timestamptz(3)
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  schedules   ClassSchedule[]
+  enrollments ClassEnrollment[]
+  lessons     Lesson[]
+
+  @@index([organizationId, status])
+  @@map("classes")
+}
+
+/// Weekly slot of a class, in local time of the organization's time zone.
+model ClassSchedule {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  classId     String   @map("class_id") @db.Uuid
+  class       Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  /// 0 = Sunday … 6 = Saturday.
+  weekday     Int
+  /// Minutes after local midnight (e.g. 18:30 = 1110).
+  startMinute Int      @map("start_minute")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([classId, weekday, startMinute])
+  @@map("class_schedules")
+}
+
+model ClassEnrollment {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  classId        String           @map("class_id") @db.Uuid
+  class          Class            @relation(fields: [classId], references: [id], onDelete: Restrict)
+  studentId      String           @map("student_id") @db.Uuid
+  student        Student          @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  status         EnrollmentStatus @default(ACTIVE)
+  startDate      DateTime         @map("start_date") @db.Date
+  endDate        DateTime?        @map("end_date") @db.Date
+  /// TRUE while ACTIVE and NULL once ENDED, so the unique key below allows a
+  /// single active enrollment per student and class but unlimited history.
+  activeFlag     Boolean?         @default(true) @map("active_flag")
+  endedAt        DateTime?        @map("ended_at") @db.Timestamptz(3)
+  endReason      String?          @map("end_reason") @db.VarChar(200)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  participations LessonParticipant[]
+
+  @@unique([classId, studentId, activeFlag])
+  @@index([organizationId, studentId])
+  @@index([classId, status])
+  @@map("class_enrollments")
+}
+
+/// A concrete lesson: generated from a class, an extra/makeup class lesson,
+/// or a standalone (individual or group) lesson.
+model Lesson {
+  id                  String                 @id @default(uuid(7)) @db.Uuid
+  organizationId      String                 @map("organization_id") @db.Uuid
+  organization        Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  classId             String?                @map("class_id") @db.Uuid
+  class               Class?                 @relation(fields: [classId], references: [id], onDelete: Restrict)
+  serviceId           String                 @map("service_id") @db.Uuid
+  service             Service                @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  modalityId          String                 @map("modality_id") @db.Uuid
+  modality            Modality               @relation(fields: [modalityId], references: [id], onDelete: Restrict)
+  locationId          String                 @map("location_id") @db.Uuid
+  location            Location               @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  teacherMembershipId String                 @map("teacher_membership_id") @db.Uuid
+  teacher             OrganizationMembership @relation(fields: [teacherMembershipId], references: [id], onDelete: Restrict)
+  format              ServiceFormat
+  capacity            Int
+  title               String?                @db.VarChar(120)
+  startsAt            DateTime               @map("starts_at") @db.Timestamptz(3)
+  endsAt              DateTime               @map("ends_at") @db.Timestamptz(3)
+  /// Original slot of a class-generated occurrence; never changes, even when
+  /// the lesson is rescheduled. Unique per class: generation is idempotent.
+  occurrenceStartsAt  DateTime?              @map("occurrence_starts_at") @db.Timestamptz(3)
+  /// Set when the occurrence was edited on its own; schedule changes keep it.
+  manuallyModified    Boolean                @default(false) @map("manually_modified")
+  status              LessonStatus           @default(SCHEDULED)
+  notes               String?                @db.VarChar(2000)
+  makeupForLessonId   String?                @map("makeup_for_lesson_id") @db.Uuid
+  makeupFor           Lesson?                @relation("LessonMakeup", fields: [makeupForLessonId], references: [id], onDelete: Restrict)
+  makeups             Lesson[]               @relation("LessonMakeup")
+  canceledAt          DateTime?              @map("canceled_at") @db.Timestamptz(3)
+  cancelReason        String?                @map("cancel_reason") @db.VarChar(300)
+  completedAt         DateTime?              @map("completed_at") @db.Timestamptz(3)
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  participants LessonParticipant[]
+
+  @@unique([classId, occurrenceStartsAt])
+  @@index([organizationId, startsAt])
+  @@index([teacherMembershipId, startsAt])
+  @@index([locationId, startsAt])
+  @@index([classId, startsAt])
+  @@map("lessons")
+}
+
+/// Student in a lesson. Participation (booked/canceled) and attendance are
+/// separate: attendance stays NULL until the teacher records it.
+model LessonParticipant {
+  id                   String            @id @default(uuid(7)) @db.Uuid
+  organizationId       String            @map("organization_id") @db.Uuid
+  organization         Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  lessonId             String            @map("lesson_id") @db.Uuid
+  lesson               Lesson            @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  studentId            String            @map("student_id") @db.Uuid
+  student              Student           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  enrollmentId         String?           @map("enrollment_id") @db.Uuid
+  enrollment           ClassEnrollment?  @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  status               ParticipantStatus @default(BOOKED)
+  attendance           AttendanceStatus?
+  attendanceRecordedAt DateTime?         @map("attendance_recorded_at") @db.Timestamptz(3)
+  canceledAt           DateTime?         @map("canceled_at") @db.Timestamptz(3)
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([lessonId, studentId])
+  @@index([organizationId, studentId])
+  @@index([studentId, status])
+  @@map("lesson_participants")
 }

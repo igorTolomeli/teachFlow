@@ -1,6 +1,8 @@
 import {
   CalendarDaysIcon,
+  ContactRoundIcon,
   HouseIcon,
+  LayersIcon,
   UserRoundIcon,
   UsersRoundIcon,
   WalletIcon,
@@ -18,11 +20,17 @@ export type NavItem = {
   desktop: boolean;
 };
 
+/**
+ * The bottom bar keeps five tabs. Cadastros (modalidades, serviços e locais)
+ * is reached on mobile from the Conta page and from the empty states.
+ */
 export const NAV_ITEMS: NavItem[] = [
   { label: "Início", icon: HouseIcon, href: routes.dashboard, mobile: true, desktop: true },
-  { label: "Aulas", icon: CalendarDaysIcon, href: null, mobile: true, desktop: true },
-  { label: "Turmas", icon: UsersRoundIcon, href: null, mobile: true, desktop: true },
-  { label: "Financeiro", icon: WalletIcon, href: null, mobile: true, desktop: true },
+  { label: "Aulas", icon: CalendarDaysIcon, href: routes.lessons, mobile: true, desktop: true },
+  { label: "Turmas", icon: UsersRoundIcon, href: routes.classes, mobile: true, desktop: true },
+  { label: "Alunos", icon: ContactRoundIcon, href: routes.students, mobile: true, desktop: true },
+  { label: "Cadastros", icon: LayersIcon, href: routes.catalog, mobile: false, desktop: true },
+  { label: "Financeiro", icon: WalletIcon, href: null, mobile: false, desktop: true },
   { label: "Conta", icon: UserRoundIcon, href: routes.account, mobile: true, desktop: false },
 ];
 

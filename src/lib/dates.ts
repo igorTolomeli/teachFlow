@@ -13,6 +13,28 @@ export function greetingFor(date: Date, timeZone: string) {
   return "Boa noite";
 }
 
+/** e.g. "19:00" */
+export function formatTime(date: Date, timeZone: string) {
+  return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone }).format(
+    date,
+  );
+}
+
+/** e.g. "ter., 22/12" */
+export function formatShortDate(date: Date, timeZone: string) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    timeZone,
+  }).format(date);
+}
+
+/** e.g. "ter., 22/12 às 19:00" */
+export function formatDateTime(date: Date, timeZone: string) {
+  return `${formatShortDate(date, timeZone)} às ${formatTime(date, timeZone)}`;
+}
+
 /** e.g. "quinta-feira, 17 de dezembro" */
 export function formatLongDate(date: Date, timeZone: string) {
   return new Intl.DateTimeFormat("pt-BR", {

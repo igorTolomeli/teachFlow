@@ -7,6 +7,8 @@ Guia operacional do TeachFlow. Fontes de cada assunto:
 - **Início rápido, comandos, portas e versões:** [`../README.md`](../README.md).
 - **Este documento:** como o ambiente funciona (Docker, variáveis, túnel, banco, testes) e as
   decisões de implementação.
+- **Núcleo operacional** (alunos, cadastros, turmas, aulas, agenda, presença, recorrência,
+  conflitos e services para IA): [`OPERATIONAL-CORE.md`](OPERATIONAL-CORE.md).
 
 ## Ambiente de desenvolvimento
 
@@ -94,6 +96,7 @@ Zod (`src/lib/env.ts`) e as mensagens de erro nunca exibem valores.
 | `AUTH_CLIENT_IP_HEADER`                               | Cabeçalho confiável com o IP do cliente (`cf-connecting-ip` na Cloudflare) |
 | `DEV_TUNNEL_HOSTS`                                    | Hostnames de túnel de desenvolvimento (ex.: `*.trycloudflare.com`)         |
 | `SEED_DEMO_EMAIL` / `SEED_DEMO_PASSWORD`              | Conta criada por `pnpm db:seed`                                            |
+| `LESSON_GENERATION_HORIZON_DAYS`                      | Dias à frente em que as aulas das turmas são geradas (padrão 60; 7 a 366)  |
 
 As credenciais do PostgreSQL de desenvolvimento são locais (o banco só escuta em `127.0.0.1`). Se
 a senha tiver caracteres especiais, codifique-a no `DATABASE_URL`. Trocar `POSTGRES_PASSWORD`
@@ -235,6 +238,24 @@ O ESLint impede que `src/lib` e `src/modules` importem de `src/app` ou `src/comp
 "sem dependências circulares" ainda é verificada em revisão: `import/no-cycle` foi avaliado e
 descartado por elevar o lint de cerca de 5 s para 70 s.
 
+### Núcleo operacional (Fase 2B)
+
+Detalhes em [`OPERATIONAL-CORE.md`](OPERATIONAL-CORE.md). Decisões que afetam o código todo:
+
+- **Dinheiro em centavos (`Int`)**, não `Decimal`: valores em reais cabem com folga em 32 bits
+  (até R$ 21 milhões), a aritmética é exata e não depende de bibliotecas de decimal no cliente.
+  A conversão de/para texto fica em `src/lib/money.ts`.
+- **Telefone:** sem DDI, assume Brasil (`+55`) e acrescenta o 9 em celulares de 8 dígitos; com `+`,
+  aceita qualquer país em E.164.
+- **Server actions** usam `runAction` (`src/app/(dashboard)/_lib/run-action.ts`): contexto pela
+  sessão, service, tradução de `DomainError` para `FormState` e `refresh()` da página.
+- **Concorrência** com advisory locks transacionais + `FOR UPDATE` + restrições únicas; nada em
+  memória.
+- **404 de páginas:** sob o `loading.tsx` do painel, `notFound()` vira "soft 404" (HTTP 200 com
+  `noindex`, sem dados de outra organização). Route handlers continuam respondendo 404 real.
+- Aviso `DeprecationWarning: Calling client.query() when the client is already executing a query`
+  em transações vem do `@prisma/adapter-pg` 7.10 com `pg` 8.23, não do código do projeto.
+
 ### Imagem de produção (avaliada, não implementada)
 
 A imagem `dev` não serve para produção (dependências de desenvolvimento, `next dev`). Proposta
@@ -262,6 +283,12 @@ A identidade visual está aprovada e congelada (`ARCHITECTURE.md`, seção 5). R
   `text-caption`, `text-overline`, `text-metric`.
 - Mobile-first: navegação inferior abaixo de `lg`, sidebar a partir de `lg`. Alvos de toque ≥ 44 px.
 - Estados vazios honestos; funcionalidades futuras aparecem desabilitadas com "Em breve".
+- Componentes de produto reutilizáveis em `src/components/shared`: `EmptyState`, campos de
+  formulário (`TextField`, `TextAreaField`, `SelectField`), `ActionDialog` (diálogo com server
+  action, toast e erros por campo) e badges de status. Primitivas novas: `Textarea` e `Checkbox`.
+- Navegação: sidebar com Início, Aulas, Turmas, Alunos, Cadastros, Financeiro ("Em breve") e
+  barra inferior móvel com Início, Aulas, Turmas, Alunos e Conta (Cadastros fica acessível pela
+  Conta).
 
 ## Segurança e logs
 

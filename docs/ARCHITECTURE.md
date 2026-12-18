@@ -117,7 +117,10 @@ No MVP, o fluxo principal é de um professor proprietário por organização. O 
 - Isolamento de dados por organização.
 - Autorização validada no servidor.
 
-### 3.2 Alunos
+> As seções 3.2 a 3.5 e o registro de presença da 3.6 estão implementados (Fase 2B). Referência
+> técnica: [`OPERATIONAL-CORE.md`](OPERATIONAL-CORE.md).
+
+### 3.2 Alunos — implementado (Fase 2B)
 
 - Cadastro de aluno.
 - Nome.
@@ -130,7 +133,7 @@ No MVP, o fluxo principal é de um professor proprietário por organização. O 
 
 Um aluno poderá participar de várias turmas e modalidades. A relação entre alunos e turmas deverá ser explícita, com status de matrícula e datas relevantes.
 
-### 3.3 Modalidades, serviços e locais
+### 3.3 Modalidades, serviços e locais — implementado (Fase 2B)
 
 - **Modalidade:** cadastro da organização (ex.: "Beach tennis", "Natação"). O professor escolhe as que oferece. Não é uma lista fixa no código.
 - **Serviço/atividade:** o que o professor oferece (ex.: "Aula particular 60 min", "Turma iniciante", "Avaliação funcional"), com modalidade, formato (individual ou coletivo), duração padrão e capacidade padrão.
@@ -138,7 +141,7 @@ Um aluno poderá participar de várias turmas e modalidades. A relação entre a
 
 Esses cadastros existem para organizar e filtrar a operação. Eles não devem carregar regras de negócio específicas de uma modalidade.
 
-### 3.4 Turmas
+### 3.4 Turmas — implementado (Fase 2B), exceto WhatsApp e automação
 
 Cada turma terá:
 - Nome.
@@ -154,7 +157,7 @@ Cada turma terá:
 
 A turma representa a configuração recorrente de uma atividade coletiva. Ela não deve ser confundida com uma aula específica.
 
-### 3.5 Aulas e agendamentos
+### 3.5 Aulas e agendamentos — implementado (Fase 2B)
 
 Uma aula representa uma ocorrência concreta em uma data e horário.
 
@@ -178,6 +181,11 @@ O sistema deverá:
 A geração de aulas deverá ser idempotente: executar a rotina mais de uma vez não pode criar ocorrências duplicadas.
 
 ### 3.6 Presença e lista de espera
+
+**Implementado (Fase 2B):** registro da presença real pelo professor — `PRESENT`, `ABSENT`,
+`EXCUSED` ou não registrada — por aluno agendado e por aula, com histórico e taxa de frequência
+por aluno e por turma. Os estados abaixo descrevem a **confirmação prévia** (WhatsApp e lista de
+espera) e serão um estado separado, nas próximas fases.
 
 Cada aluno participante poderá ter um estado de presença por aula.
 
@@ -398,7 +406,11 @@ teachflow/
 │   ├── components/          # ui/ (primitivas), shared/ (produto), layout/
 │   ├── lib/                 # auth/, database/, env, logger, errors, http, utilitários
 │   ├── modules/
-│   │   └── organizations/   # schemas, repository, service
+│   │   ├── organizations/   # schemas, repository, service
+│   │   ├── catalog/         # modalidades, serviços e locais
+│   │   ├── students/        # alunos e telefone E.164
+│   │   ├── lessons/         # aulas, participantes, conflitos, disponibilidade, presença
+│   │   └── classes/         # turmas, horários, matrículas, geração de aulas
 │   ├── generated/prisma/    # Prisma Client gerado (não versionado)
 │   └── proxy.ts
 ├── prisma/                  # schema, migrations, seed
@@ -409,7 +421,7 @@ teachflow/
 └── .env.example
 ```
 
-Módulos previstos (criados apenas quando forem implementados): `students`, `modalities`, `services`, `locations`, `classes`, `enrollments`, `lessons`, `attendance`, `waitlist`, `financial`, `notifications`, `whatsapp`, `automation`. O worker, quando existir, terá seu ponto de entrada próprio (ex.: `src/worker/`) e importará os mesmos módulos.
+Modalidades, serviços e locais ficaram juntos em `catalog`; matrículas em `classes`; presença em `lessons`. Módulos previstos (criados apenas quando forem implementados): `waitlist`, `financial`, `notifications`, `whatsapp`, `automation`. O worker, quando existir, terá seu ponto de entrada próprio (ex.: `src/worker/`) e importará os mesmos módulos.
 
 ### 4.4 Multi-tenancy
 
@@ -421,7 +433,7 @@ O sistema é multi-tenant desde o início. Estas regras já estão implementadas
 - **Nunca confiar em `organizationId` enviado pelo frontend** (URL, query, corpo, cabeçalho) sem verificar a membership do usuário naquela organização.
 - **Toda consulta e operação de negócio recebe o `OrganizationContext`** e filtra por `context.organization.id`. Repositories de dados de tenant não expõem funções sem esse filtro.
 - IDs de outras entidades recebidos do cliente (aluno, turma, aula) são sempre buscados **com** o filtro de organização; um ID de outra organização se comporta como inexistente.
-- Acesso negado responde **404**, não 403, para não revelar a existência de dados de outras organizações.
+- Acesso negado responde **404**, não 403, para não revelar a existência de dados de outras organizações. Em páginas do painel com streaming (`loading.tsx`), o Next.js entrega a página 404 com HTTP 200 e `noindex`; nenhum dado é enviado (ver `DEVELOPMENT.md`).
 - **Tarefas assíncronas** (jobs, webhooks, automações) carregam o `organizationId` resolvido no momento da criação e revalidam o vínculo dos dados ao processar. Um job nunca opera sobre mais de uma organização sem que isso seja explícito e testado.
 - Logs, mensagens de erro e respostas de API não podem vazar dados de outra organização.
 - **Cada domínio novo inclui testes de isolamento** entre duas organizações (consultas, mutations, APIs e, quando houver, jobs).
@@ -437,15 +449,15 @@ O modelo abaixo orienta as próximas fases. Não é um schema final: cada entida
 | User | Conta de acesso do professor | Implementada |
 | Organization | Organização/conta do professor, com fuso horário | Implementada |
 | OrganizationMembership | Vínculo usuário–organização, com papel | Implementada |
-| Student | Aluno dentro da organização | Prevista |
-| Modality | Modalidade oferecida pela organização (cadastro, não enum) | Prevista |
-| Service | Serviço/atividade: modalidade, formato individual/coletivo, duração e capacidade padrão | Prevista |
-| Location | Local de atendimento | Prevista |
-| Class | Turma: configuração recorrente de uma atividade coletiva | Prevista |
-| ClassSchedule | Regras de recorrência da turma | Prevista |
-| ClassEnrollment | Matrícula de aluno na turma | Prevista |
-| Lesson | Ocorrência concreta de uma aula (de turma, individual ou avulsa) | Prevista |
-| Attendance | Participação e estado de presença do aluno em uma aula | Prevista |
+| Student | Aluno dentro da organização | Implementada |
+| Modality | Modalidade oferecida pela organização (cadastro, não enum) | Implementada |
+| Service | Serviço/atividade: modalidade, formato individual/coletivo, duração, capacidade e preço padrão | Implementada |
+| Location | Local de atendimento | Implementada |
+| Class | Turma: configuração recorrente de uma atividade coletiva | Implementada |
+| ClassSchedule | Regras de recorrência da turma | Implementada |
+| ClassEnrollment | Matrícula de aluno na turma | Implementada |
+| Lesson | Ocorrência concreta de uma aula (de turma, individual ou avulsa) | Implementada |
+| LessonParticipant | Vaga do aluno na aula e presença registrada (o "Attendance" previsto) | Implementada |
 | WhatsAppConnection | Conexão do provedor com a organização | Prevista |
 | WhatsAppPoll / WhatsAppPollOption | Histórico de enquetes e opções | Prevista |
 | Notification | Mensagens enviadas ao aluno/professor e seu status | Prevista |
@@ -658,6 +670,11 @@ Os testes de integração e E2E utilizam banco de testes isolado, com setup e te
 **Critério de conclusão:** dois usuários de organizações diferentes não conseguem acessar dados um do outro.
 
 ### Fase 2 — Gestão de alunos e turmas
+
+**Fase 2B (núcleo operacional) — concluída, aguardando revisão:** alunos, modalidades, serviços,
+locais, turmas, matrículas, horários recorrentes, aulas individuais/coletivas/avulsas, agenda,
+conflitos, presença registrada pelo professor e painel com dados reais (também cobre parte da
+Fase 3). Ficaram fora: associação de grupo WhatsApp, lista de espera e confirmação prévia.
 
 - CRUD de alunos.
 - CRUD de turmas.

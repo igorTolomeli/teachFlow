@@ -2,7 +2,7 @@ import "server-only";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 
-import { PrismaClient } from "@/generated/prisma/client";
+import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 import { getServerEnv } from "@/lib/env";
 
 function createPrismaClient() {
@@ -20,3 +20,6 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export type Database = PrismaClient;
+
+/** The client itself or an open transaction; repositories accept either. */
+export type Db = PrismaClient | Prisma.TransactionClient;

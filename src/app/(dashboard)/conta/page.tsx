@@ -1,5 +1,6 @@
-import { LogOutIcon } from "lucide-react";
+import { LayersIcon, LogOutIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { SignOutButton } from "@/components/layout/sign-out-button";
 import { DetailList, DetailRow } from "@/components/shared/detail-list";
@@ -8,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireOrganizationContext } from "@/lib/auth/session";
+import { routes } from "@/lib/routes";
 import { ROLE_LABELS, timeZoneLabel } from "@/modules/organizations/organization.labels";
 
 export const metadata: Metadata = { title: "Conta" };
@@ -43,6 +45,21 @@ export default async function AccountPage() {
               <Badge variant="highlight">{ROLE_LABELS[context.role]}</Badge>
             </DetailRow>
           </DetailList>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Cadastros</CardTitle>
+            <CardDescription>
+              Modalidades, serviços e locais usados em turmas, aulas e na agenda.
+            </CardDescription>
+          </CardHeader>
+          <Button variant="outline" className="w-full sm:w-auto sm:self-start" asChild>
+            <Link href={routes.catalog}>
+              <LayersIcon />
+              Gerenciar cadastros
+            </Link>
+          </Button>
         </Card>
 
         <Card className="lg:col-span-2">
